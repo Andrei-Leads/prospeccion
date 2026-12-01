@@ -1,5 +1,8 @@
 {
   "compilerOptions": {
+    // Los tests corren con `node --test`, que resuelve especificadores reales
+    // y por tanto necesita la extensión .ts en el import.
+    "allowImportingTsExtensions": true,
     "target": "ES2017",
     "lib": ["dom", "dom.iterable", "esnext"],
     "allowJs": true,

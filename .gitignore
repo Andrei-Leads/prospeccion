@@ -39,3 +39,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Página de pruebas de KDE Connect: solo local (opción C pendiente)
+/src/app/prueba-kde/

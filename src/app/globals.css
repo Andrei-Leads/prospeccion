@@ -1,26 +1,240 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+@custom-variant dark (&:is(.dark *));
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  /* La pila del diseño: palo seco del sistema para el texto, IBM Plex Mono
+     (cargada en layout.tsx) para todo lo que es dato. */
+  --font-sans: "Helvetica Neue", Helvetica, Arial, system-ui, sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, monospace;
+  --font-heading: var(--font-sans);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+
+  /* --- Paleta del diseño (Claude Design, "Ficha de negocio dark") ------------
+     La aplicación es SOLO oscura: no hay conmutador de tema. Los mismos valores
+     se declaran en :root y en .dark para que dé igual cuál esté aplicada.
+     Los hexadecimales salen tal cual del artboard; no se han "mejorado". */
+  --color-lienzo: #0b0b0a;
+  --color-panel: #1c1b19;
+  --color-panel-2: #1f1e1c;
+  --color-barra: #1b1a18;
+  --color-fila: #1a1a18;
+  --color-fila-hoy: #201f1c;
+  --color-borde-suave: #2b2a26;
+  --color-borde-fila: #262521;
+  --color-borde-fuerte: #45423c;
+  --color-tinta: #ece9e3;
+  --color-tinta-2: #ddd9d2;
+  --color-tenue: #b3aea5;
+  --color-tenue-2: #97928a;
+  --color-apagado: #7e7a73;
+  --color-fantasma: #6b6862;
+  --color-enlace: #8fb6e0;
+  --color-estrella: #e0b64f;
+
+  /* Estados del semáforo de "¿abierto ahora?". Cada uno lleva su punto, su
+     halo, su fondo, su tinta y su tinta secundaria: el diseño los usa juntos. */
+  --color-verde: #5fbf74;
+  --color-verde-fondo: #15251a;
+  --color-verde-halo: #254a2e;
+  --color-verde-tinta: #93d6a4;
+  --color-verde-sub: #a6c3ac;
+  --color-ambar: #e0b64f;
+  --color-ambar-fondo: #251e0e;
+  --color-ambar-halo: #463714;
+  --color-ambar-tinta: #e6c46f;
+  --color-ambar-sub: #c2ab7c;
+  --color-naranja: #e09a4e;
+  --color-naranja-fondo: #251a0f;
+  --color-naranja-halo: #4a3115;
+  --color-naranja-tinta: #eaa963;
+  --color-naranja-sub: #c8a375;
+  --color-rojo: #e0705e;
+  --color-rojo-fondo: #261412;
+  --color-rojo-halo: #4d221c;
+  --color-rojo-tinta: #f0a294;
+  --color-rojo-sub: #cf9a91;
+  --color-gris: #8a8780;
+  --color-gris-fondo: #1f1e1c;
+  --color-gris-halo: #37352f;
+  --color-gris-tinta: #d6d2ca;
+  --color-gris-sub: #9a968d;
+
+  /* Acentos de los distintivos y del veredicto. */
+  --color-nicho-borde: #2d3b2a;
+  --color-nicho-fondo: #172016;
+  --color-nicho-tinta: #b8d1ad;
+  --color-nicho-sello: #24331f;
+  --color-nicho-sello-tinta: #9dbb92;
+  --color-azul-borde: #33475f;
+  --color-azul-fondo: #152131;
+  --color-azul-cita: #151f2b;
+  --color-veredicto-verde-borde: #2a4230;
+  --color-veredicto-rojo-borde: #4d251f;
+  --color-aviso-borde: #6b4a17;
+  --color-aviso-fondo: #241b0e;
+  --color-aviso-tinta: #eaa963;
+  --color-aviso-sub: #c19a6a;
+  --color-peligro-borde: #5a2f28;
+  --color-peligro-sello: #2c1815;
+  --color-abierto-chip-fondo: #17211a;
+  --color-abierto-chip-borde: #2c3d2f;
+  --color-abierto-chip-tinta: #a8ceb2;
+  --color-cerrado-chip-fondo: #241413;
+  --color-cerrado-chip-borde: #3f221e;
+  --color-cerrado-chip-tinta: #d09287;
+  --color-sello: #26251f;
+
+  /* --- Ficha de lead (rediseño de Claude Design, 22/10/2026) ---------------
+     Prefijo `f-` para no pisar la paleta de la lista, que sigue con la de
+     arriba. Semáforo: si = adelante (sin web, abierto), ojo = mira antes,
+     no = no llames / irreversible. Valores tal cual del prototipo. */
+  --font-f-sans: var(--font-geist), system-ui, sans-serif;
+  --font-f-mono: var(--font-geist-mono), ui-monospace, monospace;
+  --color-f-lienzo: #0a0908;
+  --color-f-barra: #11100f;
+  --color-f-campo: #121110;
+  --color-f-panel: #151413;
+  --color-f-llamada: #1a1917;
+  --color-f-alto: #1c1a18;
+  --color-f-alto-2: #24221f;
+  --color-f-alto-3: #2c2a26;
+  --color-f-linea: #2b2825;
+  --color-f-linea-2: #3a3632;
+  --color-f-tinta: #eeeae4;
+  --color-f-tinta-2: #c9c1b6;
+  --color-f-tinta-3: #b3aba1;
+  --color-f-tenue: #8c847a;
+  --color-f-si: #6fcf8e;
+  --color-f-si-fondo: #12221a;
+  --color-f-si-linea: #24452f;
+  --color-f-ojo: #e9b649;
+  --color-f-ojo-fondo: #261f10;
+  --color-f-ojo-linea: #4a3b18;
+  --color-f-no: #f0806f;
+  --color-f-no-fondo: #2a1613;
+  --color-f-no-linea: #6a3328;
+  --color-f-neutro: #a39b91;
+  --color-f-enlace: #92b4ec;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+:root {
+  --background: #0b0b0a;
+  --foreground: #ece9e3;
+  --card: #131312;
+  --card-foreground: #ece9e3;
+  --popover: #1c1b19;
+  --popover-foreground: #ece9e3;
+  --primary: #ece9e3;
+  --primary-foreground: #131312;
+  --secondary: #1c1b19;
+  --secondary-foreground: #ece9e3;
+  --muted: #1f1e1c;
+  --muted-foreground: #97928a;
+  --accent: #26251f;
+  --accent-foreground: #ece9e3;
+  --destructive: #e0705e;
+  --border: #34322d;
+  --input: #3b3934;
+  --ring: #615d54;
+  --radius: 0.3rem;
+  --chart-1: oklch(0.87 0 0);
+  --chart-2: oklch(0.556 0 0);
+  --chart-3: oklch(0.439 0 0);
+  --chart-4: oklch(0.371 0 0);
+  --chart-5: oklch(0.269 0 0);
+  --sidebar: oklch(0.985 0 0);
+  --sidebar-foreground: oklch(0.145 0 0);
+  --sidebar-primary: oklch(0.205 0 0);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.97 0 0);
+  --sidebar-accent-foreground: oklch(0.205 0 0);
+  --sidebar-border: oklch(0.922 0 0);
+  --sidebar-ring: oklch(0.708 0 0);
+}
+
+.dark {
+  --background: #0b0b0a;
+  --foreground: #ece9e3;
+  --card: #131312;
+  --card-foreground: #ece9e3;
+  --popover: #1c1b19;
+  --popover-foreground: #ece9e3;
+  --primary: #ece9e3;
+  --primary-foreground: #131312;
+  --secondary: #1c1b19;
+  --secondary-foreground: #ece9e3;
+  --muted: #1f1e1c;
+  --muted-foreground: #97928a;
+  --accent: #26251f;
+  --accent-foreground: #ece9e3;
+  --destructive: #e0705e;
+  --border: #34322d;
+  --input: #3b3934;
+  --ring: #615d54;
+  --radius: 0.3rem;
+  --chart-1: oklch(0.87 0 0);
+  --chart-2: oklch(0.556 0 0);
+  --chart-3: oklch(0.439 0 0);
+  --chart-4: oklch(0.371 0 0);
+  --chart-5: oklch(0.269 0 0);
+  --sidebar: oklch(0.205 0 0);
+  --sidebar-foreground: oklch(0.985 0 0);
+  --sidebar-primary: oklch(0.488 0.243 264.376);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.269 0 0);
+  --sidebar-accent-foreground: oklch(0.985 0 0);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-ring: oklch(0.556 0 0);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
   }
-}
-
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  body {
+    @apply bg-background text-foreground;
+  }
+  html {
+    @apply font-sans;
+  }
 }
