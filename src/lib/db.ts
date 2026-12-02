@@ -15,7 +15,8 @@
  * (Desde el 01/12/2026 también escribe en `webs_mejorables`, la marca manual
  * que antes era un archivo en `data/`.)
  *
- * Conexión (01/12/2026): si existe `SUPABASE_DB_URL_TRANSACTION`, va contra
+ * Conexión (01/12/2026): si existe `SUPABASE_DB_URL_TRANSACTION` (o `POSTGRES_URL`
+ * de la integración de Vercel), va contra
  * Supabase por el pooler en modo transacción (puerto 6543), tanto en Vercel
  * como en el PC. Si no, contra el Postgres local de docker-compose (PG*), que
  * desde el corte es solo una copia congelada.
@@ -32,12 +33,34 @@ import { SUPABASE_CA } from './supabase-ca'
 // las conexiones de Postgres.
 const global_ = globalThis as typeof globalThis & { _pool?: Pool }
 
+/**
+ * URL de Supabase (pooler en modo transacción, puerto 6543).
+ *
+ * 1. `SUPABASE_DB_URL_TRANSACTION`: la que se pone a mano (PC, sesión en la nube).
+ * 2. `POSTGRES_URL`: la que crea la integración Vercel ↔ Supabase (02/12/2026).
+ *    Se mantiene sola cuando cambia la contraseña de la base.
+ *
+ * Se le quitan los parámetros (`?sslmode=require&supa=…` en la de la
+ * integración): node-postgres deja que los de la URL pisen la opción `ssl`, y
+ * con `sslmode=require` verificaría contra las CA públicas en vez de contra la
+ * de Supabase, y fallaría.
+ */
+function urlSupabase(): string | undefined {
+  const cruda = process.env.SUPABASE_DB_URL_TRANSACTION || process.env.POSTGRES_URL
+  if (!cruda) return undefined
+  const url = new URL(cruda)
+  url.search = ''
+  return url.toString()
+}
+
+const URL_SUPABASE = urlSupabase()
+
 export const pool =
   global_._pool ??
   new Pool(
-    process.env.SUPABASE_DB_URL_TRANSACTION
+    URL_SUPABASE
       ? {
-          connectionString: process.env.SUPABASE_DB_URL_TRANSACTION,
+          connectionString: URL_SUPABASE,
           ssl: { ca: SUPABASE_CA, rejectUnauthorized: true },
           // En Vercel cada instancia es efímera: pocas conexiones y que se
           // suelten pronto. El pooler de Supabase hace el resto.
