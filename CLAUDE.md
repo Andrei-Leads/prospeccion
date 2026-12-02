@@ -12,6 +12,7 @@ Esta app usa por defecto estas herramientas de diseño. **Si Ysst dice en una ta
   - `animate`, `choreograph`, `review-animations`: crear, coordinar y revisar animaciones.
   - `mobile-native`: que la app se sienta nativa en el móvil.
   - `break-ui`: probar una pantalla con datos extremos.
+  - `apple-design`: interfaces fluidas al estilo Apple (respuesta inmediata, gestos 1:1, muelles, movimiento interrumpible, profundidad, tipografía).
 - **Comprobaciones automáticas:** `.claude/settings.json` ejecuta el detector de Impeccable tras cada edición y al terminar. La primera vez descarga su motor desde las releases de GitHub de Impeccable (verificado con `engine-checksums.txt`). Telemetría desactivada en `.impeccable/config.json`.
 - **Dependencias nuevas:** pide confirmación antes de instalar nada y fija versiones publicadas hace más de 2 semanas.
 
@@ -20,6 +21,6 @@ Esta app usa por defecto estas herramientas de diseño. **Si Ysst dice en una ta
 | Skill | Repo | Commit |
 |---|---|---|
 | `impeccable` (+ `.claude/agents/impeccable-*`, hooks en `.claude/settings.json`) | pbakaus/impeccable (Apache 2.0), v4.13.0 | 4832897 |
-| `emil-design-eng`, `animate`, `choreograph`, `review-animations`, `mobile-native`, `break-ui` | emilkowalski/skills (MIT) | f2a50de |
+| `emil-design-eng`, `animate`, `choreograph`, `review-animations`, `mobile-native`, `break-ui`, `apple-design` | emilkowalski/skills (MIT) | f2a50de |
 
 Algunas skills de Emil mencionan otras que no están instaladas (`improve-animations`, `animation-performance`…); si hacen falta, se copian del mismo repo.
