@@ -13,6 +13,8 @@ import { consulta } from '@/lib/db'
 import { MOTIVOS } from '@/lib/web-mejorable'
 import { listarWebsMejorables } from '@/lib/web-mejorable-disco'
 import { baseLista, leerSeccion } from '@/lib/seccion'
+import { hayUsuario } from '@/lib/supabase/servidor'
+import { redirect } from 'next/navigation'
 
 export const dynamic = 'force-dynamic'
 
@@ -24,6 +26,7 @@ export default async function WebsMejorables({
   /** `?desde=con-web`: «← Lista» vuelve a la sección de la que vienes. */
   searchParams: Promise<{ desde?: string }>
 }) {
+  if (!(await hayUsuario())) redirect('/login')
   const { desde } = await searchParams
   const marcas = await listarWebsMejorables()
   const datos = marcas.length

@@ -98,7 +98,8 @@ export function normalizarMetricas(crudo: unknown): MetricasWeb | null {
       .map(texto)
       .filter((e): e is string => e !== null && RE_EMAIL.test(e))
       .slice(0, 6),
-    captura: Boolean(texto(o.captura)),
+    // Las capturas son imágenes locales: en Vercel no existen.
+    captura: !process.env.VERCEL && Boolean(texto(o.captura)),
     fecha: texto(o.fecha),
   }
 }

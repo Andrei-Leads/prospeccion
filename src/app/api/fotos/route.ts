@@ -22,11 +22,12 @@ import { NextResponse } from 'next/server'
 import { execFile, spawn } from 'node:child_process'
 import path from 'node:path'
 import { promisify } from 'node:util'
+import { hayUsuario } from '@/lib/supabase/servidor'
 
 const ejecutar = promisify(execFile)
 
 /** La app se arranca desde `web/`; el repo es el padre. */
-const RAIZ = path.resolve(process.cwd(), '..')
+const RAIZ = path.resolve(/*turbopackIgnore: true*/ process.cwd(), '..')
 const PYTHON = path.join(RAIZ, 'venv', 'bin', 'python')
 const SCRIPT = path.join(RAIZ, 'scripts', 'fotos_ficha.py')
 
@@ -45,6 +46,11 @@ const ESTADOS: Partial<Record<number, Estado>> = { 0: 'ok', 3: 'sesion', 4: 'par
 const sinColores = (t: string) => t.replace(/\x1b\[[0-9;]*m/g, '')
 
 export async function POST(peticion: Request) {
+  if (!(await hayUsuario())) return Response.json({ error: 'Sin sesión. Vuelve a entrar.' }, { status: 401 })
+  // Necesita el PC de Ysst (KDE Connect / Chrome con su sesión): en Vercel no existe.
+  if (process.env.VERCEL) {
+    return NextResponse.json({ ok: false, error: 'Solo funciona en la app local (PC).' }, { status: 403 })
+  }
   let leadKey: unknown
   try {
     ({ leadKey } = await peticion.json())
@@ -91,7 +97,7 @@ export async function POST(peticion: Request) {
   // `spawn` desacoplado porque según el escritorio xdg-open no vuelve hasta
   // que se cierra el gestor de archivos.
   if (carpetaRel && estado !== 'error') {
-    const abrir = spawn('xdg-open', [path.join(RAIZ, carpetaRel)], {
+    const abrir = spawn('xdg-open', [path.join(/*turbopackIgnore: true*/ RAIZ, carpetaRel)], {
       detached: true,
       stdio: 'ignore',
     })

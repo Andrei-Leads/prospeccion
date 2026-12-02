@@ -20,6 +20,7 @@
 import { NextResponse } from 'next/server'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
+import { hayUsuario } from '@/lib/supabase/servidor'
 
 const ejecutar = promisify(execFile)
 
@@ -39,6 +40,11 @@ const VIAS = {
 }
 
 export async function POST(peticion: Request) {
+  if (!(await hayUsuario())) return Response.json({ error: 'Sin sesión. Vuelve a entrar.' }, { status: 401 })
+  // Necesita el PC de Ysst (KDE Connect / Chrome con su sesión): en Vercel no existe.
+  if (process.env.VERCEL) {
+    return NextResponse.json({ ok: false, error: 'Solo funciona en la app local (PC).' }, { status: 403 })
+  }
   let telefono: unknown
   let via: unknown
   try {

@@ -1,4 +1,4 @@
-import { notFound } from 'next/navigation'
+import { redirect, notFound } from 'next/navigation'
 import { Ficha } from '@/components/ficha/ficha'
 import { getHistorico, getNegocio } from '@/lib/negocio'
 import { puestoEnCola } from '@/lib/cola'
@@ -11,6 +11,7 @@ import { getInvestigacion } from '@/lib/investigacion-disco'
 import { getWebMejorable } from '@/lib/web-mejorable-disco'
 // Velocidad, PageSpeed, emails y captura de su web (`data/metricas-web/`).
 import { getMetricas } from '@/lib/metricas-web-disco'
+import { hayUsuario } from '@/lib/supabase/servidor'
 
 export const dynamic = 'force-dynamic'
 
@@ -21,6 +22,7 @@ export default async function PaginaNegocio({
   params: Promise<{ leadKey: string }>
   searchParams: Promise<{ nicho?: string; orden?: string; seccion?: string }>
 }) {
+  if (!(await hayUsuario())) redirect('/login')
   const [{ leadKey }, { nicho, orden, seccion }] = await Promise.all([params, searchParams])
   const clave = decodeURIComponent(leadKey)
 

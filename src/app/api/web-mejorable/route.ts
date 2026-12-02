@@ -7,6 +7,7 @@
 import { NextResponse } from 'next/server'
 import { normalizarWebMejorable } from '@/lib/web-mejorable'
 import { guardarWebMejorable, quitarWebMejorable, RE_LEAD_KEY } from '@/lib/web-mejorable-disco'
+import { hayUsuario } from '@/lib/supabase/servidor'
 
 const hoyISO = () =>
   new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid' }).format(new Date())
@@ -21,6 +22,7 @@ async function leer(peticion: Request): Promise<Record<string, unknown> | null> 
 }
 
 export async function POST(peticion: Request) {
+  if (!(await hayUsuario())) return Response.json({ error: 'Sin sesión. Vuelve a entrar.' }, { status: 401 })
   const cuerpo = await leer(peticion)
   if (!cuerpo) return NextResponse.json({ error: 'Cuerpo ilegible.' }, { status: 400 })
   const { leadKey } = cuerpo
@@ -40,6 +42,7 @@ export async function POST(peticion: Request) {
 }
 
 export async function DELETE(peticion: Request) {
+  if (!(await hayUsuario())) return Response.json({ error: 'Sin sesión. Vuelve a entrar.' }, { status: 401 })
   const cuerpo = await leer(peticion)
   const leadKey = cuerpo?.leadKey
   if (typeof leadKey !== 'string' || !RE_LEAD_KEY.test(leadKey)) {

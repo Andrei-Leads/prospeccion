@@ -42,12 +42,19 @@ export function BotonLlamar({
   telefonoE164,
   etiqueta,
   onAviso,
+  soloEnlace = false,
 }: {
   /** Sin el «+»: como viene de la base. */
   telefonoE164: string
   /** El número tal y como lo enseña Google, para leerlo mejor. */
   etiqueta: string
   onAviso: (texto: string, tono: 'verde' | 'rojo') => void
+  /**
+   * En la nube (Vercel) el servidor no tiene KDE Connect: solo vale el enlace
+   * `tel:` (en el móvil llama; en el PC, Chrome puede mandarlo al Android).
+   * Opción C pendiente: que la nube use el KDE Connect del PC por localhost.
+   */
+  soloEnlace?: boolean
 }) {
   const caja = useRef<HTMLDivElement>(null)
   const [abierto, setAbierto] = useState(false)
@@ -55,7 +62,8 @@ export function BotonLlamar({
 
   // El servidor pinta siempre la vía de serie y el cliente la que haya
   // guardada; React reconcilia la diferencia después de hidratar.
-  const via = useSyncExternalStore(suscribirVia, viaActual, viaEnServidor)
+  const viaGuardada = useSyncExternalStore(suscribirVia, viaActual, viaEnServidor)
+  const via: ViaMarcado = soloEnlace ? 'enlace' : viaGuardada
 
   const tel = `+${telefonoE164}`
   const actual = POR_CLAVE.get(via)!
@@ -113,6 +121,7 @@ export function BotonLlamar({
         </a>
       )}
 
+      {!soloEnlace && (
       <button
         type="button"
         onClick={() => setAbierto((v) => !v)}
@@ -123,8 +132,9 @@ export function BotonLlamar({
       >
         {abierto ? '▴' : '▾'}
       </button>
+      )}
 
-      {abierto && (
+      {abierto && !soloEnlace && (
         <div className="absolute top-full left-0 z-20 mt-2 flex w-[320px] flex-col rounded-[10px] border border-f-linea-2 bg-f-alto-2 p-1.5 shadow-[0_16px_40px_rgba(0,0,0,.5)]">
           <span className="px-2.5 pt-1.5 pb-1 text-[12px] text-f-tenue">Vía de marcado</span>
           {VIAS.map((v) => (

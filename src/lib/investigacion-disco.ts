@@ -1,13 +1,15 @@
 /**
- * Lectura de `data/fichas/<lead_key>.json` (ver `investigacion.ts`). Solo
- * servidor: usa `node:fs`.
+ * Fichas de investigación (ver `investigacion.ts`). Solo servidor.
  *
- * Que falte el archivo es lo normal (el lead aún no se ha investigado), no un
- * error: se devuelve `null` y la ficha dice «sin investigar».
+ * Desde el 01/12/2026 viven en la tabla `fichas` (jsonb) de Supabase, no en
+ * `data/fichas/`. El nombre del archivo se mantiene para no tocar a quien lo
+ * importa. Los agentes siguen escribiendo los JSON en `data/fichas/`: las
+ * fichas nuevas NO llegan a la app hasta que exista un script que las suba
+ * (solo INSERT/UPDATE en `fichas`). 🔴 No usar `scripts/copiar-a-supabase.ts`
+ * para eso: es de uso único.
  */
 
-import { readFile, readdir } from 'node:fs/promises'
-import path from 'node:path'
+import { consulta } from './db'
 import {
   normalizarInvestigacion,
   resumir,
@@ -15,42 +17,28 @@ import {
   type ResumenInvestigacion,
 } from './investigacion'
 
-/** La app se arranca desde `web/`; el repo es el padre. */
-const CARPETA = path.resolve(process.cwd(), '..', 'data', 'fichas')
-
-/** place_id de Google. Además de validar, impide salir de la carpeta con `../`. */
+/** place_id de Google. */
 const RE_LEAD_KEY = /^[A-Za-z0-9][A-Za-z0-9_-]{0,199}$/
 
 export async function getInvestigacion(leadKey: string): Promise<Investigacion | null> {
   if (!RE_LEAD_KEY.test(leadKey)) return null
-  try {
-    const crudo = await readFile(path.join(CARPETA, `${leadKey}.json`), 'utf8')
-    return normalizarInvestigacion(JSON.parse(crudo))
-  } catch {
-    // Sin archivo (lo normal) o JSON a medio escribir por un agente: «sin investigar».
-    return null
-  }
+  const [fila] = await consulta<{ datos: unknown }>('SELECT datos FROM fichas WHERE lead_key = $1', [leadKey])
+  return fila ? normalizarInvestigacion(fila.datos) : null
 }
 
-/** Resúmenes de los leads que tienen archivo. Un `readdir` y solo se leen los que existen. */
+/** Resúmenes de los leads que tienen ficha. Una sola consulta. */
 export async function resumenesInvestigacion(
   leadKeys: string[],
 ): Promise<Map<string, ResumenInvestigacion>> {
   const resultado = new Map<string, ResumenInvestigacion>()
-  let presentes: Set<string>
-  try {
-    presentes = new Set(await readdir(CARPETA))
-  } catch {
-    return resultado
-  }
-
-  await Promise.all(
-    leadKeys
-      .filter((k) => presentes.has(`${k}.json`))
-      .map(async (k) => {
-        const inv = await getInvestigacion(k)
-        if (inv) resultado.set(k, resumir(inv))
-      }),
+  if (leadKeys.length === 0) return resultado
+  const filas = await consulta<{ lead_key: string; datos: unknown }>(
+    'SELECT lead_key, datos FROM fichas WHERE lead_key = ANY($1::text[])',
+    [leadKeys],
   )
+  for (const f of filas) {
+    const inv = normalizarInvestigacion(f.datos)
+    if (inv) resultado.set(f.lead_key, resumir(inv))
+  }
   return resultado
 }

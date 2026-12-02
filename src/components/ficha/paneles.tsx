@@ -250,7 +250,17 @@ function FotoGoogle({ foto, alFallar }: { foto: Foto; alFallar: (url: string, fa
   )
 }
 
-export function PanelFotos({ fotos, leadKey }: { fotos: Fotos; leadKey: string }) {
+export function PanelFotos({
+  fotos,
+  leadKey,
+  fichaGoogle,
+  appLocal,
+}: {
+  fotos: Fotos
+  leadKey: string
+  fichaGoogle: string | null
+  appLocal: boolean
+}) {
   const [rotas, setRotas] = useState<Set<string>>(() => new Set())
 
   // Estable: cada FotoGoogle la tiene en las dependencias de su efecto.
@@ -275,13 +285,23 @@ export function PanelFotos({ fotos, leadKey }: { fotos: Fotos; leadKey: string }
       <div className="flex items-start gap-3">
         <span className="pt-1.5 text-[14px] text-f-tinta-2">{cabecera}</span>
         <span className="flex-1" />
-        <DescargarFotos leadKey={leadKey} />
+        {appLocal && <DescargarFotos leadKey={leadKey} />}
       </div>
 
       {n === 0 ? (
         <div className="flex max-w-[640px] gap-3 rounded-[8px] border border-f-ojo-linea bg-f-ojo-fondo px-4 py-3 text-[14px] text-f-ojo">
           <span>⚠️</span>
           <span className="text-pretty">{AVISO_SIN_FOTOS}</span>
+        </div>
+      ) : fotos.propias.length === 0 ? (
+        // La base ya no guarda las fotos (solo cuántas hay): se miran en Google.
+        <div className="flex max-w-[640px] flex-col gap-1 text-[14px] text-f-tinta-2">
+          <span>Las fotos no se guardan en la app. Míralas en la ficha de Google.</span>
+          {fichaGoogle && (
+            <a href={fichaGoogle} target="_blank" rel="noopener noreferrer" className="text-f-enlace hover:underline">
+              Abrir ficha de Google ↗
+            </a>
+          )}
         </div>
       ) : (
         <div className="grid grid-cols-3 gap-3">

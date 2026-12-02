@@ -12,12 +12,20 @@
  * al que se le acababa de entregar la web. Los datos de Google son un registro
  * de lo que se scrapeó; el estado comercial vive en `interacciones`.
  *
- * La conexión va contra el Postgres que ya está levantado en docker-compose,
- * por el puerto publicado en localhost. Esta app corre en el host, no dentro
- * de Docker, y no toca el contenedor del CRM viejo (puerto 8090).
+ * (Desde el 01/12/2026 también escribe en `webs_mejorables`, la marca manual
+ * que antes era un archivo en `data/`.)
+ *
+ * Conexión (01/12/2026): si existe `SUPABASE_DB_URL_TRANSACTION`, va contra
+ * Supabase por el pooler en modo transacción (puerto 6543), tanto en Vercel
+ * como en el PC. Si no, contra el Postgres local de docker-compose (PG*), que
+ * desde el corte es solo una copia congelada.
+ *
+ * TLS: el certificado del pooler lo firma la CA propia de Supabase, no una
+ * pública; se verifica siempre con esa CA (`supabase-ca.ts`).
  */
 
 import { Pool } from 'pg'
+import { SUPABASE_CA } from './supabase-ca'
 
 // Next.js recarga los módulos en desarrollo en cada cambio. Sin guardar el
 // pool en el objeto global se abriría uno nuevo en cada recarga hasta agotar
@@ -26,15 +34,26 @@ const global_ = globalThis as typeof globalThis & { _pool?: Pool }
 
 export const pool =
   global_._pool ??
-  new Pool({
-    host: process.env.PGHOST ?? 'localhost',
-    port: Number(process.env.PGPORT ?? 5432),
-    user: process.env.PGUSER,
-    password: process.env.PGPASSWORD,
-    database: process.env.PGDATABASE,
-    max: 5,
-    idleTimeoutMillis: 30_000,
-  })
+  new Pool(
+    process.env.SUPABASE_DB_URL_TRANSACTION
+      ? {
+          connectionString: process.env.SUPABASE_DB_URL_TRANSACTION,
+          ssl: { ca: SUPABASE_CA, rejectUnauthorized: true },
+          // En Vercel cada instancia es efímera: pocas conexiones y que se
+          // suelten pronto. El pooler de Supabase hace el resto.
+          max: 3,
+          idleTimeoutMillis: 10_000,
+        }
+      : {
+          host: process.env.PGHOST ?? 'localhost',
+          port: Number(process.env.PGPORT ?? 5432),
+          user: process.env.PGUSER,
+          password: process.env.PGPASSWORD,
+          database: process.env.PGDATABASE,
+          max: 5,
+          idleTimeoutMillis: 30_000,
+        },
+  )
 
 if (process.env.NODE_ENV !== 'production') global_._pool = pool
 

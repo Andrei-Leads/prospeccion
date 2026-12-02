@@ -91,3 +91,13 @@ export function clasificarFotos(images: unknown): Fotos {
  */
 export const AVISO_SIN_FOTOS =
   'Sin fotos propias. La web prefabricada le quedará mucho peor: tenlo en cuenta antes de prometerla.'
+
+/**
+ * Desde el 01/12/2026 la base no guarda imágenes ni sus URLs: solo
+ * `leads.n_fotos` (calculado con `clasificarFotos` al copiar). Las fotos se
+ * miran en la ficha de Google.
+ */
+export function fotosSoloNumero(n: number | null | undefined): Fotos {
+  const nPropias = typeof n === 'number' && n > 0 ? n : 0
+  return { propias: [], streetView: [], descartadas: [], nPropias, nTotal: nPropias }
+}

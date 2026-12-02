@@ -19,11 +19,13 @@
 import { NextResponse } from 'next/server'
 import { consulta } from '@/lib/db'
 import { POR_CODIGO, proximaFechaPorDefecto } from '@/lib/resultados'
+import { hayUsuario } from '@/lib/supabase/servidor'
 
 const hoyISO = () =>
   new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid' }).format(new Date())
 
 export async function POST(peticion: Request) {
+  if (!(await hayUsuario())) return Response.json({ error: 'Sin sesión. Vuelve a entrar.' }, { status: 401 })
   let cuerpo: {
     leadKey?: string
     resultado?: string

@@ -7,6 +7,8 @@
  */
 
 import { Portada } from '@/components/lista/portada'
+import { hayUsuario } from '@/lib/supabase/servidor'
+import { redirect } from 'next/navigation'
 
 export const dynamic = 'force-dynamic'
 
@@ -15,6 +17,7 @@ export default async function PaginaSinWeb({
 }: {
   searchParams: Promise<{ nicho?: string; orden?: string }>
 }) {
+  if (!(await hayUsuario())) redirect('/login')
   const { nicho, orden } = await searchParams
   return <Portada seccion="sin_web" nicho={nicho} orden={orden} />
 }

@@ -543,7 +543,7 @@ export function Ficha({
                 />
               )}
               {pestana === 'web' && <PanelWeb metricas={metricas} leadKey={negocio.leadKey} />}
-              {pestana === 'fotos' && <PanelFotos fotos={negocio.fotos} leadKey={negocio.leadKey} />}
+              {pestana === 'fotos' && <PanelFotos fotos={negocio.fotos} leadKey={negocio.leadKey} fichaGoogle={negocio.fichaGoogle} appLocal={negocio.appLocal} />}
               {pestana === 'resenas' && <PanelResenas resenas={negocio.resenas} nota={nota} nResenas={negocio.nResenas} />}
               {pestana === 'horario' && (
                 <PanelHorario horario={negocio.horario} atributos={negocio.atributos} diaActual={reloj.dia} />

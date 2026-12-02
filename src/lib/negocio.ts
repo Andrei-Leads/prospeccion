@@ -7,7 +7,7 @@
  */
 
 import { consulta } from './db'
-import { clasificarFotos, type Fotos } from './fotos'
+import { fotosSoloNumero, type Fotos } from './fotos'
 import { normalizarResenas, type Resenas } from './resenas'
 import { atributosDeGoogle } from './atributos'
 import type { Horario } from './horario'
@@ -34,8 +34,7 @@ type FilaNegocio = {
   reviews_link: string | null
   review_count: number | string | null
   review_rating: number | null
-  thumbnail: string | null
-  images: unknown
+  n_fotos: number | null
   open_hours: Horario | null
   user_reviews: unknown
   puntuacion: number | null
@@ -78,6 +77,8 @@ export type Negocio = {
   nota: number | null
   portada: string | null
   fotos: Fotos
+  /** true en la app local (PC de Ysst); false en Vercel. Lo que necesita el PC (fotos, KDE Connect) solo va en local. */
+  appLocal: boolean
   horario: Horario | null
   resenas: Resenas
   /** Distintivos parseados de `about` (TEXT con JSON dentro). */
@@ -101,7 +102,7 @@ const SELECT_NEGOCIO = `
          l.address, l.ciudad, l.ciudad_real, l.codigo_postal, l.provincia,
          l.latitude, l.longitude, l.link, l.reviews_link,
          l.review_count, l.review_rating,
-         l.thumbnail, l.images, l.open_hours, l.user_reviews, l.puntuacion,
+         l.n_fotos, l.open_hours, l.user_reviews, l.puntuacion,
          l.place_id, l.cid, l.plus_code, l.about,
          l.first_seen_at, l.last_seen_at,
          e.etapa, e.n_intentos, e.proxima, e.proxima_accion,
@@ -144,8 +145,10 @@ function aNegocio(f: FilaNegocio): Negocio {
     enlaceResenas: f.reviews_link,
     nResenas: numero(f.review_count),
     nota: f.review_rating,
-    portada: f.thumbnail,
-    fotos: clasificarFotos(f.images),
+    // Sin imágenes en la nube (decisión 01/12/2026): solo el número.
+    portada: null,
+    fotos: fotosSoloNumero(f.n_fotos),
+    appLocal: !process.env.VERCEL,
     horario: f.open_hours,
     resenas: normalizarResenas(f.user_reviews),
     atributos: atributosDeGoogle(f.about),

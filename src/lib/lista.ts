@@ -12,7 +12,6 @@
 
 import { consulta } from './db'
 import { ORDEN_COLA } from './cola'
-import { clasificarFotos } from './fotos'
 import { estadoHorario, type EstadoHorario, type Horario } from './horario'
 import { ordenar, type Orden } from './orden'
 import type { ResumenInvestigacion } from './investigacion'
@@ -131,7 +130,7 @@ type FilaCruda = {
   review_count: number | string | null
   review_rating: number | null
   open_hours: Horario | null
-  images: unknown
+  n_fotos: number | null
   responde: boolean | null
   etapa: string | null
   n_intentos: number | string | null
@@ -164,7 +163,7 @@ export async function leadsDelOficio(
     `SELECT c.lead_key, c.title,
             COALESCE(c.ciudad_real, c.ciudad) AS ciudad,
             c.phone, c.phone_normalizado, c.review_count, c.review_rating,
-            c.open_hours, c.images, c.etapa, c.n_intentos,
+            c.open_hours, c.n_fotos, c.etapa, c.n_intentos,
             to_char(c.proxima, 'YYYY-MM-DD') AS proxima,
             (c.proxima IS NOT NULL AND c.proxima <= current_date) AS urge,
             (jsonb_typeof(c.user_reviews) = 'array' AND EXISTS (
@@ -202,7 +201,7 @@ export async function leadsDelOficio(
       // El mismo clasificador que usa la ficha, a propósito: si aquí se
       // contara distinto, las dos pantallas dirían números diferentes del
       // mismo negocio y parecería un fallo fantasma.
-      nFotos: clasificarFotos(f.images).nPropias,
+      nFotos: f.n_fotos ?? 0,
       respondeResenas: Boolean(f.responde),
       etapa: f.etapa ?? 'nuevo',
       nIntentos: Number(f.n_intentos ?? 0),

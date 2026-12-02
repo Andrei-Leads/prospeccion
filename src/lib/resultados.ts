@@ -35,47 +35,46 @@ export type Resultado = {
   accion: string | null
 }
 
-/** Los cinco de acceso directo, en la rejilla principal. */
+/**
+ * Los botones de la ficha (01/12/2026, a petición de Ysst: el resto sobraban).
+ * «NO LLAMAR» va sin tecla a propósito: es irreversible y solo con ratón y
+ * doble pulsación, como antes. «🌐 Web mejorable» no es un resultado, es una
+ * marca aparte (tabla `webs_mejorables`), y va al lado de estos botones.
+ */
 export const RAPIDOS: Resultado[] = [
-  { codigo: 'no_contesta', etiqueta: 'No contesta', tipo: 'avance', dias: 2, tecla: '1', grupo: 'Sin contacto', accion: 'Volver a llamar' },
-  { codigo: 'buzon',       etiqueta: 'Buzón',       tipo: 'avance', dias: 2, tecla: '2', grupo: 'Sin contacto', accion: 'Volver a llamar' },
-  { codigo: 'contactado',  etiqueta: 'Contactado',  tipo: 'avance', dias: 3, tecla: '3', grupo: 'Contacto',     accion: null },
-  { codigo: 'no_interesado', etiqueta: 'No interesado', tipo: 'salida', dias: 0, tecla: '4', grupo: 'Descartar', accion: null },
-  { codigo: 'interesado',  etiqueta: 'Interesado',  tipo: 'avance', dias: 1, tecla: '5', grupo: 'Contacto',     accion: null },
+  { codigo: 'buzon',         etiqueta: 'Buzón',         tipo: 'avance', dias: 2, tecla: '1',  grupo: 'Sin contacto', accion: 'Volver a llamar' },
+  { codigo: 'contactado',    etiqueta: 'Contactado',    tipo: 'avance', dias: 3, tecla: '2',  grupo: 'Contacto',     accion: null },
+  { codigo: 'interesado',    etiqueta: 'Interesado',    tipo: 'avance', dias: 1, tecla: '3',  grupo: 'Contacto',     accion: null },
+  { codigo: 'no_interesado', etiqueta: 'No interesado', tipo: 'salida', dias: 0, tecla: '4',  grupo: 'Descartar',    accion: null },
+  { codigo: 'no_llamar',     etiqueta: 'NO LLAMAR',     tipo: 'salida', dias: 0, tecla: null, grupo: 'Descartar',    accion: null },
 ]
 
-/** Los demás, tras el panel de «Otros». */
-export const GRUPOS: { nombre: 'Embudo' | 'Descartar'; peligro: boolean; items: Resultado[] }[] = [
-  {
-    nombre: 'Embudo',
-    peligro: false,
-    items: [
-      { codigo: 'pide_info',           etiqueta: 'Pide info',       tipo: 'avance', dias: 2,  tecla: null, grupo: 'Contacto', accion: null },
-      { codigo: 'web_en_construccion', etiqueta: 'Montando su web', tipo: 'avance', dias: 2,  tecla: '6', grupo: 'Embudo', accion: null },
-      { codigo: 'meet_agendado',       etiqueta: 'Meet agendado',   tipo: 'avance', dias: 1,  tecla: '7', grupo: 'Embudo', accion: null },
-      { codigo: 'meet_realizado',      etiqueta: 'Meet hecho',      tipo: 'avance', dias: 2,  tecla: '8', grupo: 'Embudo', accion: null },
-      { codigo: 'web_entregada',       etiqueta: 'Web entregada',   tipo: 'avance', dias: 1,  tecla: '9', grupo: 'Embudo', accion: null },
-      { codigo: 'cliente',             etiqueta: 'Cliente 20 €',    tipo: 'avance', dias: 15, tecla: '0', grupo: 'Embudo', accion: null },
-      { codigo: 'upsell_ofrecido',     etiqueta: 'Upsell ofrecido', tipo: 'avance', dias: 7,  tecla: null, grupo: 'Embudo', accion: null },
-      { codigo: 'upsell_vendido',      etiqueta: 'Upsell vendido',  tipo: 'avance', dias: 30, tecla: null, grupo: 'Embudo', accion: null },
-    ],
-  },
-  {
-    nombre: 'Descartar',
-    peligro: true,
-    items: [
-      { codigo: 'numero_erroneo', etiqueta: 'Número erróneo',  tipo: 'salida', dias: 0, tecla: null, grupo: 'Descartar', accion: null },
-      { codigo: 'perdido',        etiqueta: 'Perdido',         tipo: 'salida', dias: 0, tecla: null, grupo: 'Descartar', accion: null },
-      { codigo: 'no_llamar',      etiqueta: 'NO LLAMAR',       tipo: 'salida', dias: 0, tecla: null, grupo: 'Descartar', accion: null },
-    ],
-  },
+/**
+ * Ya no salen como botón, pero hay toques guardados con ellos (y `lead_estado`
+ * los sigue interpretando): hacen falta para poner nombre al historial.
+ */
+const HISTORICOS: Resultado[] = [
+  { codigo: 'no_contesta',         etiqueta: 'No contesta',     tipo: 'avance', dias: 2,  tecla: null, grupo: 'Sin contacto', accion: 'Volver a llamar' },
+  { codigo: 'pide_info',           etiqueta: 'Pide info',       tipo: 'avance', dias: 2,  tecla: null, grupo: 'Contacto', accion: null },
+  { codigo: 'web_en_construccion', etiqueta: 'Montando su web', tipo: 'avance', dias: 2,  tecla: null, grupo: 'Embudo', accion: null },
+  { codigo: 'meet_agendado',       etiqueta: 'Meet agendado',   tipo: 'avance', dias: 1,  tecla: null, grupo: 'Embudo', accion: null },
+  { codigo: 'meet_realizado',      etiqueta: 'Meet hecho',      tipo: 'avance', dias: 2,  tecla: null, grupo: 'Embudo', accion: null },
+  { codigo: 'web_entregada',       etiqueta: 'Web entregada',   tipo: 'avance', dias: 1,  tecla: null, grupo: 'Embudo', accion: null },
+  { codigo: 'cliente',             etiqueta: 'Cliente 20 €',    tipo: 'avance', dias: 15, tecla: null, grupo: 'Embudo', accion: null },
+  { codigo: 'upsell_ofrecido',     etiqueta: 'Upsell ofrecido', tipo: 'avance', dias: 7,  tecla: null, grupo: 'Embudo', accion: null },
+  { codigo: 'upsell_vendido',      etiqueta: 'Upsell vendido',  tipo: 'avance', dias: 30, tecla: null, grupo: 'Embudo', accion: null },
+  { codigo: 'numero_erroneo',      etiqueta: 'Número erróneo',  tipo: 'salida', dias: 0,  tecla: null, grupo: 'Descartar', accion: null },
+  { codigo: 'perdido',             etiqueta: 'Perdido',         tipo: 'salida', dias: 0,  tecla: null, grupo: 'Descartar', accion: null },
 ]
 
-export const TODOS: Resultado[] = [...RAPIDOS, ...GRUPOS.flatMap((g) => g.items)]
+/** El panel de «Otros»: vacío desde el 01/12/2026 (la ficha oculta el botón). */
+export const GRUPOS: { nombre: 'Embudo' | 'Descartar'; peligro: boolean; items: Resultado[] }[] = []
+
+export const TODOS: Resultado[] = [...RAPIDOS, ...HISTORICOS]
 export const POR_CODIGO = new Map(TODOS.map((r) => [r.codigo, r]))
 
-/** Los que no caben en la rejilla: se cuenta, no se escribe a mano. */
-export const N_OTROS = TODOS.length - RAPIDOS.length
+/** Los del panel de «Otros». */
+export const N_OTROS = GRUPOS.reduce((n, g) => n + g.items.length, 0)
 
 /** Códigos irreversibles (los de salida, estén en la rejilla o en «Otros»): piden doble pulsación. */
 export const PELIGROSOS = new Set(TODOS.filter((r) => r.tipo === 'salida').map((r) => r.codigo))

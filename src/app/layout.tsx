@@ -1,6 +1,8 @@
 import type { Metadata } from 'next'
 import { Geist, Geist_Mono, IBM_Plex_Mono } from 'next/font/google'
 import './globals.css'
+import { salir } from './login/acciones'
+import { usuarioActual } from '@/lib/supabase/servidor'
 
 // El diseño usa IBM Plex Mono para todo lo que es dato (teléfono, horas,
 // identificadores) y una pila de palo seco del sistema para el texto.
@@ -20,13 +22,26 @@ export const metadata: Metadata = {
   description: 'Ficha de negocio para llamar en frío.',
 }
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const usuario = await usuarioActual()
   return (
     // `dark` fijo: esta herramienta no tiene conmutador de tema. El diseño es
     // oscuro y la paleta de globals.css declara los mismos valores en :root.
     <html lang="es" className={`dark ${mono.variable} ${geist.variable} ${geistMono.variable}`}>
       <body className="bg-lienzo text-foreground antialiased">
         {children}
+        {usuario && (
+          // Discreto, abajo a la derecha: la app es de un solo usuario.
+          <form action={salir} className="fixed right-2 bottom-2 z-50">
+            <button
+              type="submit"
+              title={`Sesión: ${usuario}`}
+              className="cursor-pointer rounded-[6px] border border-f-linea-2 bg-f-panel px-2 py-1 text-[11px] text-f-tenue opacity-60 hover:opacity-100"
+            >
+              Salir
+            </button>
+          </form>
+        )}
       </body>
     </html>
   )

@@ -295,6 +295,7 @@ export function PanelToque({
               telefonoE164={negocio.telefonoE164}
               etiqueta={negocio.telefono ?? `+${negocio.telefonoE164}`}
               onAviso={avisar}
+              soloEnlace={!negocio.appLocal}
             />
             <button
               type="button"
@@ -323,7 +324,7 @@ export function PanelToque({
         <div className="flex items-baseline">
           <span className={ROTULO}>Resultado</span>
           <span className="flex-1" />
-          <span className={`${MONO} text-[12px] text-f-tenue`}>teclas 1–5</span>
+          <span className={`${MONO} text-[12px] text-f-tenue`}>teclas 1–4</span>
         </div>
         <div className="mt-2.5 grid grid-cols-2 gap-2">
           {RAPIDOS.map((r) => (
@@ -336,6 +337,7 @@ export function PanelToque({
               onElegir={elegir}
             />
           ))}
+          {N_OTROS > 0 && (
           <button
             type="button"
             onClick={() => {
@@ -346,6 +348,7 @@ export function PanelToque({
           >
             <span className="truncate">{otros.texto}</span>
           </button>
+          )}
           <BotonWebMejorable
             marca={marcaWeb}
             onAbrir={() => {
