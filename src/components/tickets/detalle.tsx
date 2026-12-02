@@ -1,0 +1,770 @@
+'use client'
+
+/**
+ * Detalle de un ticket. De arriba abajo, en el orden en que se usa:
+ *   1. Quién es (nombre, web, teléfono, enlace a la ficha).
+ *   2. «Ahora»: lo único que hay que hacer en esta etapa (copiar el comando
+ *      para Claude, copiar y marcar el email, llamar…).
+ *   3. Los movimientos que hace Ysst a mano. Los cierres (no interesado,
+ *      descartado, cliente) piden confirmación porque son definitivos.
+ *   4. Informes, con todas sus versiones; historial y tareas de Claude.
+ *
+ * Todo movimiento lleva la versión que se pintó: si otra pestaña (o Claude)
+ * movió el ticket antes, la base responde 409 y la pantalla se recarga.
+ */
+
+import { useEffect, useState } from 'react'
+import Link from 'next/link'
+import { useRouter } from 'next/navigation'
+import { toast } from 'sonner'
+import { CheckIcon, ChevronRightIcon, CopyIcon, ExternalLinkIcon, PhoneIcon, TriangleAlertIcon } from 'lucide-react'
+import {
+  diaLlamar,
+  diaMadrid,
+  estaAbierta,
+  ETIQUETA_ESTADO_TAREA,
+  ETIQUETA_INFORME,
+  ETIQUETA_TAREA,
+  etiquetaActor,
+  INFO_ETAPA,
+  movimientosManuales,
+  TIPOS_INFORME,
+  type DetalleTicket as Detalle,
+  type Etapa,
+  type Informe,
+  type TareaResumen,
+  type TipoInforme,
+  type TipoTarea,
+} from '@/lib/tickets'
+import { Button } from '@/components/ui/button'
+import { Textarea } from '@/components/ui/textarea'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '@/components/ui/alert-dialog'
+import { CabeceraTickets } from './cabecera'
+import {
+  avisarError,
+  comandoTarea,
+  copiarTexto,
+  diaConSemana,
+  diasDesde,
+  dominio,
+  fechaCorta,
+  fechaHora,
+  hrefWeb,
+  postApi,
+  TONO_ETAPA,
+} from './comun'
+import { TextoInforme } from './texto-informe'
+import { cn } from '@/lib/utils'
+
+const MONO = 'font-mono'
+const ROTULO = 'm-0 text-[12px] font-semibold tracking-[.02em] text-tenue-2'
+
+type Refrescar = () => void
+
+/** «hoy» o «hace 3 días». */
+const haceTanto = (fecha: string, ahora: string) => {
+  const d = diasDesde(fecha, ahora)
+  return d === 'hoy' ? d : `hace ${d}`
+}
+
+export function DetalleTicket({ ticket: t, ahora }: { ticket: Detalle; ahora: string }) {
+  const router = useRouter()
+  const refrescar = () => router.refresh()
+  const abierto = estaAbierta(t.etapa)
+
+  // Abrir un ticket que el sistema pasó a «Llamar» es haber visto el aviso.
+  const avisoPendiente = t.etapa === 'llamar' && !t.avisoVisto
+  // Si falla, se dice: si no, la alerta volvería sin explicación.
+  useEffect(() => {
+    if (!avisoPendiente) return
+    let vivo = true
+    void postApi(`/api/tickets/${t.id}/aviso-visto`).then((r) => {
+      if (vivo && !r.ok) {
+        toast.error('No se pudo marcar el aviso como visto', {
+          description: `${r.error} El aviso seguirá en el tablero hasta que se guarde.`,
+        })
+      }
+    })
+    return () => {
+      vivo = false
+    }
+  }, [avisoPendiente, t.id])
+
+  const web = dominio(t.lead.website)
+  const desde = t.ultimoEvento?.fecha ?? t.actualizadoAt
+
+  return (
+    <main className="min-h-dvh bg-lienzo pb-[calc(env(safe-area-inset-bottom)+2.5rem)] text-tinta">
+      <CabeceraTickets
+        volver={abierto ? { href: '/tickets', texto: 'Tablero' } : { href: '/tickets/cerrados', texto: 'Cerrados' }}
+        pestanas={false}
+      >
+        <span className={`${MONO} text-[12px] text-apagado`}>#{t.id}</span>
+      </CabeceraTickets>
+
+      <div className="mx-auto grid max-w-[1120px] gap-6 px-4 pt-5 sm:px-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-8">
+        <div className="flex min-w-0 flex-col gap-5">
+          {/* ------------------------------------------------ Quién es */}
+          <section className="flex flex-col gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className={cn('rounded-[4px] border px-2 py-0.5 text-[12.5px] font-medium', TONO_ETAPA[t.etapa])}>
+                {INFO_ETAPA[t.etapa].etiqueta}
+              </span>
+              <span className={`${MONO} text-[12px] text-tenue-2`}>
+                {abierto ? `${diasDesde(desde, ahora)} en esta etapa` : t.cerradoAt ? `cerrado el ${fechaCorta(t.cerradoAt)}` : ''}
+              </span>
+            </div>
+            <h1 className="m-0 text-[24px] leading-tight font-bold tracking-[-.015em] text-balance sm:text-[28px]">
+              {t.lead.title ?? t.leadKey}
+            </h1>
+            <p className="m-0 text-[14px] text-tenue">
+              {[t.lead.ciudad, t.lead.nicho].filter(Boolean).join(' · ') || '—'}
+              {t.lead.reviewRating != null && t.lead.reviewCount ? (
+                <span className="text-tenue-2">
+                  {' · '}
+                  <span className="text-ambar">★</span> {t.lead.reviewRating.toFixed(1).replace('.', ',')} ({t.lead.reviewCount})
+                </span>
+              ) : null}
+            </p>
+            <div className="mt-1 flex flex-wrap gap-2">
+              {t.lead.website && web && (
+                <a
+                  href={hrefWeb(t.lead.website)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={`${MONO} inline-flex h-9 max-w-full items-center gap-1.5 rounded-[6px] border border-azul-borde bg-azul-fondo px-3 text-[13px] text-enlace no-underline hover:border-enlace`}
+                >
+                  <span className="truncate">{web}</span>
+                  <ExternalLinkIcon aria-hidden className="size-3.5 flex-none" />
+                </a>
+              )}
+              {t.lead.phone && (
+                <a
+                  href={`tel:${t.lead.phone.replace(/\s/g, '')}`}
+                  className={`${MONO} inline-flex h-9 items-center gap-1.5 rounded-[6px] border border-borde-fuerte px-3 text-[13px] text-tinta-2 no-underline hover:border-tenue-2`}
+                >
+                  <PhoneIcon aria-hidden className="size-3.5" />
+                  {t.lead.phone}
+                </a>
+              )}
+              <Link
+                href={`/negocio/${encodeURIComponent(t.leadKey)}?seccion=con-web`}
+                className="inline-flex h-9 items-center rounded-[6px] border border-borde-suave px-3 text-[13px] text-tenue no-underline hover:border-borde-fuerte hover:text-tinta"
+              >
+                Ficha del lead
+              </Link>
+            </div>
+          </section>
+
+          {/* ------------------------------------------------ Ahora */}
+          <Ahora t={t} ahora={ahora} refrescar={refrescar} />
+
+          {/* ------------------------------------------------ Mover */}
+          {abierto && <Movimientos t={t} refrescar={refrescar} />}
+
+          {/* ------------------------------------------------ Informes */}
+          <Informes informes={t.informesCompletos} />
+        </div>
+
+        <aside className="flex min-w-0 flex-col gap-6">
+          <Historial t={t} />
+          {t.tareas.length > 0 && <Tareas tareas={t.tareas} />}
+        </aside>
+      </div>
+    </main>
+  )
+}
+
+/* ================================================================ Ahora */
+
+function Panel({ titulo, tono = 'normal', children }: { titulo: string; tono?: 'normal' | 'aviso' | 'error'; children: React.ReactNode }) {
+  return (
+    <section
+      aria-label={titulo}
+      className={cn(
+        'flex flex-col gap-3 rounded-[8px] border px-4 py-3.5',
+        tono === 'aviso'
+          ? 'border-naranja-halo bg-naranja-fondo'
+          : tono === 'error'
+            ? 'border-peligro-borde bg-rojo-fondo'
+            : 'border-borde-suave bg-card',
+      )}
+    >
+      <h2 className={ROTULO}>{titulo}</h2>
+      {children}
+    </section>
+  )
+}
+
+/** Un comando para pegar en Claude Code, con su botón de copiar. */
+function Comando({ comando, antes }: { comando: string; antes?: () => Promise<boolean> }) {
+  const [copiado, setCopiado] = useState(false)
+  useEffect(() => {
+    if (!copiado) return
+    const id = setTimeout(() => setCopiado(false), 1800)
+    return () => clearTimeout(id)
+  }, [copiado])
+
+  async function copiar() {
+    // Primero el portapapeles, dentro del gesto; luego, si hace falta, la API.
+    const ok = await copiarTexto(comando)
+    if (antes && !(await antes())) return
+    if (ok) {
+      setCopiado(true)
+      toast.success(`Copiado: ${comando}`, { description: 'Pégalo en Claude Code.' })
+    } else {
+      toast.error('No se pudo copiar', { description: `Selecciónalo y cópialo a mano: ${comando}`, duration: 12_000 })
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+      <code
+        className={`${MONO} min-w-0 flex-1 truncate rounded-[6px] border border-borde-suave bg-lienzo px-3 py-2 text-[13px] text-tinta select-all`}
+      >
+        {comando}
+      </code>
+      <Button onClick={copiar} className="h-9 flex-none" aria-live="polite">
+        {copiado ? <CheckIcon aria-hidden /> : <CopyIcon aria-hidden />}
+        {copiado ? 'Copiado' : 'Copiar comando'}
+      </Button>
+    </div>
+  )
+}
+
+const ultimo = (informes: Informe[], tipo: TipoInforme) =>
+  informes.filter((i) => i.tipo === tipo).sort((a, b) => b.version - a.version)[0] ?? null
+
+const tareaViva = (tareas: TareaResumen[], tipo: TipoTarea) =>
+  tareas.find((x) => x.tipo === tipo && (x.estado === 'pendiente' || x.estado === 'en_curso')) ?? null
+
+const ultimaTarea = (tareas: TareaResumen[], tipo: TipoTarea) => tareas.find((x) => x.tipo === tipo) ?? null
+
+/** El paso de Claude de esta etapa: comando si hay tarea viva; si falló del todo, reencolar. */
+function PasoClaude({
+  t,
+  tipo,
+  ahora,
+  refrescar,
+  explica,
+}: {
+  t: Detalle
+  tipo: TipoTarea
+  ahora: string
+  refrescar: Refrescar
+  explica: string
+}) {
+  const viva = tareaViva(t.tareas, tipo)
+  const ult = ultimaTarea(t.tareas, tipo)
+  const comando = comandoTarea(tipo, t.leadKey)
+
+  if (viva?.estado === 'en_curso') {
+    const minutos = viva.tomadaAt ? Math.floor((Date.parse(ahora) - Date.parse(viva.tomadaAt)) / 60_000) : null
+    return (
+      <p className="m-0 text-[14px] text-pretty text-tinta-2">
+        {viva.tomadaPor ? etiquetaActor(viva.tomadaPor) : 'Claude'} está con ello
+        {minutos != null && minutos >= 0 ? ` desde hace ${minutos} min` : ''}.
+        {minutos != null && minutos > 45 && (
+          <span className="text-naranja-tinta">
+            {' '}
+            Lleva más de 45 minutos: la próxima vez que Claude tome una tarea se reintentará.
+          </span>
+        )}
+      </p>
+    )
+  }
+
+  return (
+    <>
+      {ult?.error && (
+        <p className="m-0 flex gap-2 text-[13.5px] text-pretty text-rojo-tinta">
+          <TriangleAlertIcon aria-hidden className="mt-0.5 size-4 flex-none" />
+          <span>
+            {ult.estado === 'error' ? 'Falló tras 3 intentos' : `Falló el intento ${ult.intentos}`}: {ult.error}
+          </span>
+        </p>
+      )}
+      <p className="m-0 text-[14px] text-pretty text-tinta-2">{explica}</p>
+      <Comando
+        comando={comando}
+        antes={
+          viva
+            ? undefined
+            : async () => {
+                const r = await postApi(`/api/tickets/${t.id}/tareas`, { tipo })
+                if (!r.ok) {
+                  avisarError(r, refrescar)
+                  return false
+                }
+                refrescar()
+                return true
+              }
+        }
+      />
+      {!viva && (
+        <p className="m-0 text-[12.5px] text-apagado">
+          Al copiar se vuelve a encargar «{ETIQUETA_TAREA[tipo].toLowerCase()}».
+        </p>
+      )}
+    </>
+  )
+}
+
+function Ahora({ t, ahora, refrescar }: { t: Detalle; ahora: string; refrescar: Refrescar }) {
+  switch (t.etapa) {
+    case 'nuevo':
+      return (
+        <Panel titulo="Ahora: arrancar el análisis">
+          <PasoClaude
+            t={t}
+            tipo="analizar"
+            ahora={ahora}
+            refrescar={refrescar}
+            explica="Pega el comando en Claude Code. Al tomarlo, el ticket pasa a «Analizando»; deja un brief corto y el borrador del email."
+          />
+        </Panel>
+      )
+    case 'analizando':
+      return (
+        <Panel titulo="Ahora: Claude analiza la web">
+          <PasoClaude t={t} tipo="analizar" ahora={ahora} refrescar={refrescar} explica="El análisis está encargado." />
+        </Panel>
+      )
+    case 'web_analizada':
+      return <PanelEmail t={t} refrescar={refrescar} />
+    case 'email_enviado': {
+      const llamar = t.emailEnviadoAt ? diaConSemana(diaLlamar(diaMadrid(t.emailEnviadoAt))) : null
+      return (
+        <Panel titulo="Ahora: esperar respuesta">
+          <p className="m-0 text-[14px] text-pretty text-tinta-2">
+            Email enviado{t.emailEnviadoAt ? ` el ${fechaCorta(t.emailEnviadoAt)}` : ''}.
+            {llamar && ` Si no contesta, el ticket pasa solo a «Llamar» el ${llamar}.`} Si responde con interés, pulsa «Le interesa».
+          </p>
+        </Panel>
+      )
+    }
+    case 'llamar':
+      return (
+        <Panel titulo="Ahora: llamar" tono="aviso">
+          <p className="m-0 text-[14px] text-pretty text-naranja-sub">
+            El email lleva 2 días laborables sin respuesta
+            {t.emailEnviadoAt ? ` (enviado el ${fechaCorta(t.emailEnviadoAt)})` : ''}. Llama y anota el resultado en la ficha.
+          </p>
+          {t.lead.phone && (
+            <a
+              href={`tel:${t.lead.phone.replace(/\s/g, '')}`}
+              className={`${MONO} inline-flex h-11 items-center justify-center gap-2 self-start rounded-[7px] bg-naranja px-4 text-[15px] font-semibold text-[#131312] no-underline transition-transform active:scale-[.97]`}
+            >
+              <PhoneIcon aria-hidden className="size-4" />
+              {t.lead.phone}
+            </a>
+          )}
+        </Panel>
+      )
+    case 'interesado': {
+      const informe = ultimo(t.informesCompletos, 'construccion')
+      if (!informe)
+        return (
+          <Panel titulo="Ahora: informe completo">
+            <PasoClaude
+              t={t}
+              tipo="informe_completo"
+              ahora={ahora}
+              refrescar={refrescar}
+              explica="Claude prepara el informe completo: datos para el site.config, web antigua, mejoras, fotos con su permiso, template y preguntas para la llamada."
+            />
+          </Panel>
+        )
+      return (
+        <Panel titulo="Ahora: construir la web">
+          <p className="m-0 text-[14px] text-pretty text-tinta-2">
+            Informe completo listo (v{informe.version}, {fechaCorta(informe.creadoAt)}). Con las respuestas de la llamada, pega el comando:
+            construye la web en local, sin publicarla.
+          </p>
+          <Comando comando={comandoTarea('construir', t.leadKey)} />
+        </Panel>
+      )
+    }
+    case 'web_construida': {
+      const w = ultimo(t.informesCompletos, 'web')
+      const datos = (w?.datos ?? {}) as { ruta?: unknown; url?: unknown }
+      return (
+        <Panel titulo="Ahora: enseñarla en videollamada">
+          <p className="m-0 text-[14px] text-pretty text-tinta-2">
+            La web se enseña solo en videollamada. No mandes la URL salvo que el negocio la pida y no pueda conectarse.
+          </p>
+          {typeof datos.ruta === 'string' && (
+            <p className="m-0 text-[13px] text-tenue">
+              En local: <code className={`${MONO} text-tinta-2 select-all`}>{datos.ruta}</code>
+            </p>
+          )}
+          {typeof datos.url === 'string' && (
+            <p className="m-0 text-[13px] text-tenue">
+              Desplegada (protegida): <code className={`${MONO} break-all text-tinta-2 select-all`}>{datos.url}</code>
+            </p>
+          )}
+        </Panel>
+      )
+    }
+    case 'web_ensenada':
+      return (
+        <Panel titulo="Ahora: esperar el sí">
+          <p className="m-0 text-[14px] text-pretty text-tinta-2">
+            Web enseñada{t.ultimoEvento ? ` (${haceTanto(t.ultimoEvento.fecha, ahora)})` : ''}. Cuando acepte, ciérralo como «Es cliente».
+          </p>
+        </Panel>
+      )
+    default:
+      return (
+        <Panel titulo="Cerrado" tono={t.etapa === 'cliente' ? 'normal' : 'error'}>
+          <p className="m-0 text-[14px] text-pretty text-tinta-2">
+            {t.cerradoAt ? `Cerrado el ${fechaHora(t.cerradoAt)}` : 'Cerrado'}
+            {t.motivoCierre && t.motivoCierre !== t.etapa ? `: ${t.motivoCierre}` : '.'}
+          </p>
+          {t.etapa !== 'cliente' && (
+            <p className="m-0 text-[13px] text-pretty text-rojo-sub">
+              Definitivo: el lead está en «no llamar». No se le puede abrir otro ticket ni escribir otro email.
+            </p>
+          )}
+        </Panel>
+      )
+  }
+}
+
+/* ---------------------------------------------------------------- Email */
+
+/** El borrador viene como «**Asunto:** …» + cuerpo. Se copian por separado y sin asteriscos. */
+function partesEmail(i: Informe): { asunto: string | null; cuerpo: string } {
+  const datos = (i.datos ?? {}) as { asunto?: unknown }
+  const linea = i.contenidoMd.match(/^\s*\**\s*Asunto:?\s*\**:?\s*(.+)$/im)
+  const asunto = typeof datos.asunto === 'string' ? datos.asunto : (linea?.[1]?.replace(/\*\*/g, '').trim() ?? null)
+  const cuerpo = (linea ? i.contenidoMd.replace(linea[0], '') : i.contenidoMd).replace(/\*\*(.+?)\*\*/g, '$1').trim()
+  return { asunto, cuerpo }
+}
+
+function PanelEmail({ t, refrescar }: { t: Detalle; refrescar: Refrescar }) {
+  const email = ultimo(t.informesCompletos, 'email')
+  const [enviando, setEnviando] = useState(false)
+
+  async function copiar(texto: string, que: string) {
+    if (await copiarTexto(texto)) toast.success(`${que} copiado`, { description: 'Pégalo en tu correo.' })
+    else toast.error('No se pudo copiar', { description: 'Selecciona el texto y cópialo a mano.' })
+  }
+
+  async function marcar() {
+    setEnviando(true)
+    const r = await postApi(`/api/tickets/${t.id}/email-enviado`, { version: t.version })
+    setEnviando(false)
+    if (!r.ok) return avisarError(r, refrescar)
+    toast.success('Email marcado como enviado', {
+      description: 'Si no contesta en 2 días laborables, el ticket pasa solo a «Llamar».',
+    })
+    refrescar()
+  }
+
+  if (!email)
+    return (
+      <Panel titulo="Ahora: enviar el email" tono="error">
+        <p className="m-0 text-[14px] text-rojo-tinta">Falta el borrador del email. Vuelve a lanzar el análisis desde Claude Code.</p>
+      </Panel>
+    )
+
+  const { asunto, cuerpo } = partesEmail(email)
+  return (
+    <Panel titulo="Ahora: enviar el email">
+      <p className="m-0 text-[13.5px] text-pretty text-tenue">
+        Revísalo, rellena tus datos y envíalo desde tu correo. Sin enlaces a ninguna web. Después, «Marcar como enviado».
+      </p>
+      <div className="flex flex-col overflow-hidden rounded-[6px] border border-borde-suave bg-lienzo">
+        {asunto && (
+          <div className="flex items-baseline gap-2 border-b border-borde-suave px-3 py-2">
+            <span className="text-[12px] text-apagado">Asunto</span>
+            <span className="min-w-0 flex-1 text-[14px] font-medium text-tinta">{asunto}</span>
+          </div>
+        )}
+        <div className="max-h-[50vh] overflow-y-auto px-3 py-2.5 text-[14px] leading-relaxed whitespace-pre-wrap text-tinta-2">
+          {cuerpo}
+        </div>
+        <div className="border-t border-borde-suave px-3 py-1.5 text-[11.5px] text-fantasma">
+          Versión {email.version} · {fechaHora(email.creadoAt)} · {etiquetaActor(email.creadoPor)}
+        </div>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {asunto && (
+          <Button variant="outline" className="h-9" onClick={() => copiar(asunto, 'Asunto')}>
+            <CopyIcon aria-hidden />
+            Copiar asunto
+          </Button>
+        )}
+        <Button variant="outline" className="h-9" onClick={() => copiar(cuerpo, 'Email')}>
+          <CopyIcon aria-hidden />
+          Copiar email
+        </Button>
+        <Button className="h-10 w-full sm:ml-auto sm:h-9 sm:w-auto" onClick={marcar} disabled={enviando}>
+          <CheckIcon aria-hidden />
+          {enviando ? 'Guardando…' : 'Marcar como enviado'}
+        </Button>
+      </div>
+    </Panel>
+  )
+}
+
+/* ================================================================ Mover */
+
+const TEXTO_MOVER: Partial<Record<Etapa, string>> = {
+  interesado: 'Le interesa',
+  web_ensenada: 'Ya la vio en videollamada',
+  cliente: 'Es cliente',
+  no_interesado: 'No interesado',
+  descartado: 'Descartar',
+}
+
+const CONFIRMAR: Partial<Record<Etapa, { titulo: string; texto: string; accion: string; peligro: boolean }>> = {
+  no_interesado: {
+    titulo: '¿Cerrar como «No interesado»?',
+    texto:
+      'Es definitivo. El ticket se cierra para siempre, el lead pasa a «no llamar» y nunca se le podrá abrir otro ticket ni escribir otro email.',
+    accion: 'Cerrar como no interesado',
+    peligro: true,
+  },
+  descartado: {
+    titulo: '¿Descartar este ticket?',
+    texto:
+      'Es definitivo. El ticket se cierra para siempre, el lead pasa a «no llamar» y nunca se le podrá abrir otro ticket ni escribir otro email.',
+    accion: 'Descartar para siempre',
+    peligro: true,
+  },
+  cliente: {
+    titulo: '¿Cerrar como cliente?',
+    texto: 'El ticket se cierra y no se puede reabrir. Quedará en «Cerrados».',
+    accion: 'Cerrar como cliente',
+    peligro: false,
+  },
+}
+
+function Movimientos({ t, refrescar }: { t: Detalle; refrescar: Refrescar }) {
+  const destinos = movimientosManuales(t.etapa)
+  const [moviendo, setMoviendo] = useState<Etapa | null>(null)
+  if (destinos.length === 0) return null
+
+  async function mover(a: Etapa, nota: string | null): Promise<boolean> {
+    setMoviendo(a)
+    const r = await postApi(`/api/tickets/${t.id}/mover`, { a, version: t.version, nota })
+    setMoviendo(null)
+    if (!r.ok) {
+      avisarError(r, refrescar)
+      return false
+    }
+    toast.success(`Movido a «${INFO_ETAPA[a].etiqueta}»`, {
+      description: a === 'interesado' ? 'Claude tiene encargado el informe completo: copia el comando en «Ahora».' : undefined,
+    })
+    refrescar()
+    return true
+  }
+
+  const avance = destinos.filter((a) => !CONFIRMAR[a])
+  const cierres = destinos.filter((a) => CONFIRMAR[a])
+
+  return (
+    <section aria-label="Mover el ticket" className="flex flex-col gap-2.5">
+      <h2 className={ROTULO}>Mover</h2>
+      <div className="flex flex-wrap gap-2">
+        {avance.map((a) => (
+          <Button key={a} className="h-9" disabled={moviendo !== null} onClick={() => mover(a, null)}>
+            {moviendo === a ? 'Moviendo…' : (TEXTO_MOVER[a] ?? INFO_ETAPA[a].etiqueta)}
+          </Button>
+        ))}
+        {cierres.map((a) => (
+          <Cierre key={a} a={a} ocupado={moviendo !== null} mover={mover} />
+        ))}
+      </div>
+    </section>
+  )
+}
+
+function Cierre({ a, ocupado, mover }: { a: Etapa; ocupado: boolean; mover: (a: Etapa, nota: string | null) => Promise<boolean> }) {
+  const c = CONFIRMAR[a]!
+  const [abierto, setAbierto] = useState(false)
+  const [motivo, setMotivo] = useState('')
+  const [guardando, setGuardando] = useState(false)
+
+  async function confirmar() {
+    setGuardando(true)
+    const ok = await mover(a, motivo.trim() || null)
+    setGuardando(false)
+    if (ok) setAbierto(false)
+  }
+
+  return (
+    <AlertDialog open={abierto} onOpenChange={(v) => !guardando && setAbierto(v)}>
+      <AlertDialogTrigger
+        disabled={ocupado}
+        render={<Button variant={c.peligro ? 'destructive' : 'outline'} className="h-9" />}
+      >
+        {TEXTO_MOVER[a]}
+      </AlertDialogTrigger>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{c.titulo}</AlertDialogTitle>
+          <AlertDialogDescription>{c.texto}</AlertDialogDescription>
+        </AlertDialogHeader>
+        <label className="flex flex-col gap-1.5 text-[13px] text-tenue">
+          Motivo (opcional)
+          <Textarea
+            value={motivo}
+            onChange={(e) => setMotivo(e.target.value)}
+            maxLength={500}
+            rows={2}
+            placeholder={a === 'cliente' ? 'Plan, fecha de arranque…' : 'Qué dijo o por qué se descarta'}
+            className="text-base sm:text-sm"
+          />
+        </label>
+        <AlertDialogFooter>
+          <AlertDialogCancel disabled={guardando}>Cancelar</AlertDialogCancel>
+          <AlertDialogAction
+            variant={c.peligro ? 'destructive' : 'default'}
+            onClick={confirmar}
+            disabled={guardando}
+          >
+            {guardando ? 'Guardando…' : c.accion}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  )
+}
+
+/* ============================================================== Informes */
+
+function Informes({ informes }: { informes: Informe[] }) {
+  const tipos = TIPOS_INFORME.filter((tipo) => informes.some((i) => i.tipo === tipo))
+  return (
+    <section aria-label="Informes" className="flex flex-col gap-2.5">
+      <h2 className={ROTULO}>Informes</h2>
+      {tipos.length === 0 && <p className="m-0 text-[13.5px] text-apagado">Todavía ninguno. Los escribe Claude.</p>}
+      {tipos.map((tipo) => {
+        const versiones = informes.filter((i) => i.tipo === tipo).sort((a, b) => b.version - a.version)
+        const [actual, ...antiguas] = versiones
+        return (
+          <details
+            key={tipo}
+            open={tipo !== 'email'}
+            className="group rounded-[8px] border border-borde-suave bg-card [&_summary::-webkit-details-marker]:hidden"
+          >
+            <summary className="flex cursor-pointer list-none items-baseline gap-2 px-4 py-3 select-none">
+              <span className="text-[14.5px] font-semibold">{ETIQUETA_INFORME[tipo]}</span>
+              <span className={`${MONO} text-[11.5px] text-apagado`}>
+                v{actual.version} · {fechaHora(actual.creadoAt)}
+              </span>
+              <span className="flex-1" />
+              <ChevronRightIcon aria-hidden className="size-4 text-fantasma transition-transform duration-150 group-open:rotate-90" />
+            </summary>
+            <div className="border-t border-borde-suave px-4 pt-3 pb-4">
+              <TextoInforme md={actual.contenidoMd} />
+              <p className="mt-3 mb-0 text-[11.5px] text-fantasma">Por {etiquetaActor(actual.creadoPor)}</p>
+              {antiguas.length > 0 && (
+                <details className="mt-3">
+                  <summary className="cursor-pointer text-[12.5px] text-tenue-2 hover:text-tinta">
+                    {antiguas.length === 1 ? '1 versión anterior' : `${antiguas.length} versiones anteriores`}
+                  </summary>
+                  <div className="mt-2 flex flex-col gap-2">
+                    {antiguas.map((v) => (
+                      <details key={v.id} className="rounded-[6px] border border-borde-fila bg-lienzo px-3 py-2">
+                        <summary className={`${MONO} cursor-pointer text-[12px] text-tenue-2`}>
+                          v{v.version} · {fechaHora(v.creadoAt)} · {etiquetaActor(v.creadoPor)}
+                        </summary>
+                        <div className="mt-2">
+                          <TextoInforme md={v.contenidoMd} />
+                        </div>
+                      </details>
+                    ))}
+                  </div>
+                </details>
+              )}
+            </div>
+          </details>
+        )
+      })}
+    </section>
+  )
+}
+
+/* ============================================================== Historial */
+
+function Historial({ t }: { t: Detalle }) {
+  const eventos = [...t.eventos].reverse()
+  return (
+    <section aria-label="Historial" className="flex flex-col gap-2.5">
+      <h2 className={ROTULO}>Historial</h2>
+      <ol className="m-0 flex list-none flex-col p-0">
+        {eventos.map((e, i) => (
+          <li key={e.id} className="relative flex gap-3 pb-3.5 last:pb-0">
+            {/* Línea de tiempo: el punto de cada movimiento y el hilo que los une. */}
+            {i < eventos.length - 1 && <span aria-hidden className="absolute top-3 bottom-0 left-[4px] w-px bg-borde-suave" />}
+            <span
+              aria-hidden
+              className={cn('mt-[5px] size-[9px] flex-none rounded-full border', i === 0 ? 'border-tinta bg-tinta' : 'border-borde-fuerte bg-lienzo')}
+            />
+            <div className="flex min-w-0 flex-col gap-0.5">
+              <span className="text-[13.5px] text-tinta-2">
+                {e.de ? (
+                  <>
+                    <span className="text-apagado">{INFO_ETAPA[e.de].etiqueta} → </span>
+                    {INFO_ETAPA[e.a].etiqueta}
+                  </>
+                ) : (
+                  `Creado en «${INFO_ETAPA[e.a].etiqueta}»`
+                )}
+              </span>
+              <span className={`${MONO} text-[11.5px] text-apagado`}>
+                {fechaHora(e.fecha)} · {etiquetaActor(e.actor)}
+              </span>
+              {e.nota && <span className="text-[13px] text-pretty text-tenue">{e.nota}</span>}
+            </div>
+          </li>
+        ))}
+      </ol>
+    </section>
+  )
+}
+
+const TONO_ESTADO_TAREA = {
+  pendiente: 'text-tenue-2',
+  en_curso: 'text-enlace',
+  hecho: 'text-verde-tinta',
+  error: 'text-rojo-tinta',
+} as const
+
+function Tareas({ tareas }: { tareas: TareaResumen[] }) {
+  return (
+    <section aria-label="Tareas de Claude" className="flex flex-col gap-2.5">
+      <h2 className={ROTULO}>Tareas de Claude</h2>
+      <ul className="m-0 flex list-none flex-col divide-y divide-borde-fila rounded-[8px] border border-borde-suave bg-card p-0">
+        {tareas.map((x) => (
+          <li key={x.id} className="flex flex-col gap-0.5 px-3 py-2.5">
+            <span className="flex items-baseline gap-2 text-[13.5px]">
+              <span className="text-tinta-2">{ETIQUETA_TAREA[x.tipo]}</span>
+              <span className={cn('text-[12.5px]', TONO_ESTADO_TAREA[x.estado])}>{ETIQUETA_ESTADO_TAREA[x.estado]}</span>
+            </span>
+            <span className={`${MONO} text-[11.5px] text-apagado`}>
+              {fechaHora(x.creadoAt)}
+              {x.intentos > 0 && ` · ${x.intentos} ${x.intentos === 1 ? 'intento' : 'intentos'}`}
+              {x.tomadaPor && ` · ${etiquetaActor(x.tomadaPor)}`}
+            </span>
+            {x.error && <span className="text-[12.5px] text-pretty text-rojo-sub">{x.error}</span>}
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}

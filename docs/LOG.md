@@ -4,6 +4,14 @@
 
 ## 2/12/2026
 
+- **Cambio — kanban de tickets construido** (rama `claude/project-thread-hi6mlc`, en PR; **migración sin aplicar**):
+  - Migración `supabase/migrations/20261202000000_tickets.sql` (solo añade): `tickets`, `ticket_eventos` (solo inserción), `tareas_claude` (cola con `SKIP LOCKED` y lease de 45 min, 3 intentos) e `informes` (versión nueva en cada ejecución). Todo movimiento pasa por funciones (`crear_ticket`, `mover_ticket`, `marcar_email_enviado`, `pasar_a_llamar`, `tomar_tarea`, `terminar_tarea`, `guardar_informe`, `crear_tarea`) en la misma transacción que su historial. Pruebas en `supabase/tests/tickets.sql` (Postgres 16 local).
+  - App: `/tickets` (tablero de 8 columnas, alerta y contador de «pasó a Llamar»), `/tickets/[id]` (detalle, informes, historial, tareas), `/tickets/cerrados`, rutas `api/tickets/*`, botón «Nuevo ticket» en la ficha de los leads con web y `app/tickets/error.tsx`.
+  - Skills `/analizar-web`, `/informe-completo` y `/construir-web` en `.claude/skills/`.
+  - Decisiones de Ysst aplicadas: brief corto antes del interés y el informe completo y la web solo tras «Interesado»; «Llamar» automático a los 2 días laborables con alerta en la app; «Descartado» y «No interesado» definitivos (ticket cerrado, `no_llamar`, toque en `interacciones` con `no_interesado`/`perdido`, sin ticket ni email nuevos); versión de pegar (`/analizar-web <lead_key>` al portapapeles).
+  - Por defecto (reversibles): alerta solo en la app (banner + contador); Claude solo redacta el email y Ysst lo envía desde su correo y pulsa «Marcar como enviado»; el paso a «Llamar» se aplica al cargar el tablero (`pasar_a_llamar`), sin pg_cron.
+  - Tras la revisión de código: `terminar_tarea` exige el actor que tomó la tarea (una sesión con el lease caducado ya no termina la toma de otra); los 2 días laborables cuentan solo días **terminados** (enviado el viernes → «Llamar» el miércoles); un lead marcado «no llamar» desde la cola de llamadas cierra su ticket como «Descartado» (actor `sistema`) al cargar el tablero o al tomar o terminar una tarea, sin trigger en `leads` para no alterar tablas existentes; `mover_ticket` y la ruta `/mover` solo aceptan las etapas manuales (interesado, web enseñada, cliente, no interesado, descartado); las tareas de tickets cerrados ya no se quedan «pendiente»; `informe_completo` exige un informe `construccion` y cada tarea exige el informe de su propia toma; la ficha del lead no depende de las tablas de tickets.
+
 - **Decisión:** este registro (`docs/LOG.md`) y `docs/contexto.md`. Cada sesión anota sus cambios y decisiones aquí y actualiza el contexto si cambia.
 - **Decisión — kanban de leads con web** (plan aprobado, construcción en pausa hasta que Ysst vuelva a él):
   - Antes del interés, solo un brief corto para el email; el informe completo y la web, tras «Interesado».

@@ -5,6 +5,18 @@
 - Lee `docs/contexto.md` al empezar: es el estado actual del proyecto.
 - **Cada sesión añade a `docs/LOG.md`** (con fecha, lo más nuevo arriba) los cambios y decisiones relevantes que haga o que tome Ysst, y **actualiza `docs/contexto.md`** cuando el contexto cambie.
 
+# Comandos de Claude para el kanban de tickets (v1, 2/12/2026)
+
+Solo para leads **con** web. Ysst los pega en Claude Code; hablan con la base por el conector de Supabase (`execute_sql`, proyecto `drhqambskwkogfgnntiq`) y solo con las funciones de `supabase/migrations/20261202000000_tickets.sql`. Nunca escriben al negocio ni envían emails.
+
+| Comando | Cuándo | Qué deja |
+|---|---|---|
+| `/analizar-web <lead_key>` | Ticket en «Nuevo» (lo copia el botón «Nuevo ticket» de la ficha del lead) | Brief corto + borrador de email; ticket en «Web analizada» |
+| `/informe-completo <lead_key>` | Ticket en «Interesado» | Informe `construccion` (datos → `site.config` de kit, web antigua, mejoras, imágenes con permiso, template, preguntas) |
+| `/construir-web <lead_key>` | Tras el informe completo | Web en local desde un template de kit (`seo.indexar: false`); pide OK antes de crear repo o desplegar; ticket en «Web construida» |
+
+Están en `.claude/skills/<comando>/SKILL.md`; los encargos de los subagentes van dentro, para editarlos.
+
 # Diseño de la app (por defecto)
 
 Esta app usa por defecto estas herramientas de diseño. **Si Ysst dice en una tarea que no se usen, no se usan.** Son solo para apps como esta; nunca para las webs de clientes del repo `kit`.

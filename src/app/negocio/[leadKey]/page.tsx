@@ -12,6 +12,8 @@ import { getWebMejorable } from '@/lib/web-mejorable-disco'
 // Velocidad, PageSpeed, emails y captura de su web (`data/metricas-web/`).
 import { getMetricas } from '@/lib/metricas-web-disco'
 import { hayUsuario } from '@/lib/supabase/servidor'
+// Su ticket del kanban (solo leads con web): para el botón «Nuevo ticket».
+import { situacionTicketDeLead } from '@/lib/tickets-db'
 
 export const dynamic = 'force-dynamic'
 
@@ -29,16 +31,30 @@ export default async function PaginaNegocio({
   const negocio = await getNegocio(clave)
   if (!negocio) notFound()
 
+  // Kanban de tickets: solo para leads con web, y aislado. Si las tablas de
+  // tickets no existen todavía (migración 0002 sin aplicar) o la consulta
+  // falla, la ficha sale igual, sin el botón: la cola de llamadas no depende
+  // del tablero.
+  const sinTicket = { ticket: null, puedeCrear: false, noLlamar: negocio.noLlamar }
+  const conWeb = negocio.tieneWeb && Boolean(negocio.web?.trim())
+  const ticketDelLead = conWeb
+    ? situacionTicketDeLead(clave).catch((e: unknown) => {
+        console.error('[negocio] ticket del lead:', e)
+        return sinTicket
+      })
+    : Promise.resolve(sinTicket)
+
   // `?nicho=` acota la cola al oficio que se está trabajando hoy y `?orden=`
   // la reordena igual que la lista, para que «el siguiente» sea siempre la
   // fila de debajo de la que acabas de pinchar.
-  const [historico, puesto, investigacion, webMejorable, metricas] = await Promise.all([
+  const [historico, puesto, investigacion, webMejorable, metricas, ticket] = await Promise.all([
     getHistorico(clave),
     // `?seccion=con-web`: las flechas recorren la lista de leads con web.
     puestoEnCola(clave, nicho ?? null, leerOrden(orden), leerSeccion(seccion)),
     getInvestigacion(clave),
     getWebMejorable(clave),
     getMetricas(clave),
+    ticketDelLead,
   ])
 
   // El estado de apertura se calcula aquí para el primer pintado y se vuelve a
@@ -54,6 +70,7 @@ export default async function PaginaNegocio({
       investigacion={investigacion}
       webMejorable={webMejorable}
       metricas={metricas}
+      ticket={ticket}
       puesto={puesto}
       estadoInicial={estadoHorario(negocio.horario)}
       relojInicial={ahoraEnMadrid()}

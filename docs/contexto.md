@@ -24,20 +24,27 @@
 - **Regla nueva:** la web se enseña solo en videollamada compartiendo pantalla. La URL se envía únicamente si el negocio la pide y no puede unirse a una llamada.
 - Nada de fotos ni datos de un negocio sin su permiso.
 
-## Kanban de leads con web (plan aprobado, construcción EN PAUSA)
+## Kanban de leads con web (construido en un PR; migración SIN aplicar)
 
-Solo para leads que **tienen** web. Un «ticket» por lead, con estas etapas:
+Solo para leads que **tienen** web (`sin_web = false` y `website` no vacío). Los leads sin web siguen en la cola de llamadas de siempre, sin cambios. Un «ticket» por lead, con estas etapas:
 
 Nuevo → Analizando → Web analizada → Email enviado → (sin respuesta → **Llamar** / **Interesado** → Web construida → Web enseñada → Cliente) · Descartado · No interesado.
 
 Decisiones de Ysst (2/12/2026):
 
 1. Antes del interés, Claude solo hace un **brief corto** con lo más importante para el email. El **informe completo** (datos del negocio, web antigua, mejoras, fuentes de imágenes, template) y la web se hacen **solo tras «Interesado»**.
-2. Sin respuesta tras **2 días laborables**, el ticket pasa solo a «Llamar», con una alerta.
-3. **«No interesado» y «Descartado» son definitivos**: el ticket se cierra (no se borra), el lead queda con `no_llamar` y no se vuelve a contactar. Habrá una página con todos los descartados.
-4. Para arrancar a Claude se empieza con la **versión de pegar**: «Nuevo» copia `/analizar-web <lead_key>` y Ysst lo pega en Claude Code. Se automatiza cuando la skill esté estable.
+2. Sin respuesta tras **2 días laborables completos** (lunes a viernes, sin festivos), el ticket pasa solo a «Llamar», con una alerta. Enviado el viernes → «Llamar» el miércoles.
+3. **«No interesado» y «Descartado» son definitivos**: el ticket se cierra (no se borra), el lead queda con `no_llamar`, se apunta en `interacciones` y no se vuelve a contactar. Página `/tickets/cerrados`.
+4. Para arrancar a Claude se empieza con la **versión de pegar**: el botón «Nuevo ticket» de la ficha del lead crea el ticket y copia `/analizar-web <lead_key>`; Ysst lo pega en Claude Code. Se automatiza cuando la skill esté estable (la cola `tareas_claude` ya está lista).
 
-Modelo de datos propuesto (migración 0002, sin aplicar): `tickets`, `ticket_eventos` (historial), `tareas_claude` (cola con `SKIP LOCKED`) e `informes` (tabla, no Storage). Plan completo: Claude Doc «Leads with a website: kanban plan».
+Por defecto (reversibles): alerta solo en la app; Claude solo redacta el email y Ysst lo envía y pulsa «Marcar como enviado»; el paso a «Llamar» se aplica al cargar el tablero, sin pg_cron.
+
+**Estado:** construido en la rama `claude/project-thread-hi6mlc` (PR). Pruebas SQL, unitarias, lint, tipos y build en verde. **La migración `20261202000000_tickets.sql` no está aplicada en Supabase**: hasta que Ysst la aplique, `/tickets` muestra la pantalla de error y la ficha sale sin el botón «Nuevo ticket».
+
+- Base: `tickets`, `ticket_eventos` (historial, solo inserción), `tareas_claude` (cola con `SKIP LOCKED`, lease de 45 min, 3 intentos; solo termina una tarea quien la tomó) e `informes` (`brief`, `email`, `construccion`, `web`; versión nueva en cada ejecución). Todo cambio de etapa, solo con sus funciones.
+- Ysst pone a mano solo: Interesado, Web enseñada, Cliente, No interesado y Descartado («Email enviado» con su botón). Las demás etapas las pone la cola de Claude o el sistema.
+- Un lead marcado «no llamar» desde la cola de llamadas cierra su ticket como «Descartado» la próxima vez que carga el tablero o que Claude toma o termina una tarea.
+- App: `/tickets`, `/tickets/[id]`, `/tickets/cerrados`, `src/lib/tickets*.ts`, `src/components/tickets/`. Skills: `/analizar-web`, `/informe-completo`, `/construir-web` (ver `CLAUDE.md`).
 
 ## Diseño de la app
 
