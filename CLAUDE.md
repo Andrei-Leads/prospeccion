@@ -1,5 +1,10 @@
 @AGENTS.md
 
+# Contexto y registro
+
+- Lee `docs/contexto.md` al empezar: es el estado actual del proyecto.
+- **Cada sesión añade a `docs/LOG.md`** (con fecha, lo más nuevo arriba) los cambios y decisiones relevantes que haga o que tome Ysst, y **actualiza `docs/contexto.md`** cuando el contexto cambie.
+
 # Diseño de la app (por defecto)
 
 Esta app usa por defecto estas herramientas de diseño. **Si Ysst dice en una tarea que no se usen, no se usan.** Son solo para apps como esta; nunca para las webs de clientes del repo `kit`.
