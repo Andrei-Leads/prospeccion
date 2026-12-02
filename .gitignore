@@ -42,3 +42,11 @@ next-env.d.ts
 
 # Página de pruebas de KDE Connect: solo local (opción C pendiente)
 /src/app/prueba-kde/
+
+# impeccable (motor descargado y archivos generados)
+**/skills/impeccable/scripts/bin/
+**/.impeccable/hook.cache.json
+**/.impeccable/hook.pending.json
+.impeccable/live/
+.impeccable/history/
+.impeccable/config.local.json
