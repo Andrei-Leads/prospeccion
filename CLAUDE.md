@@ -1,1 +1,25 @@
 @AGENTS.md
+
+# Diseño de la app (por defecto)
+
+Esta app usa por defecto estas herramientas de diseño. **Si Ysst dice en una tarea que no se usen, no se usan.** Son solo para apps como esta; nunca para las webs de clientes del repo `kit`.
+
+- **Componentes: shadcn/ui primero.** Antes de escribir un componente propio, busca si existe en shadcn y añádelo con `npx shadcn add <componente>` (estilo `base-nova`, iconos `lucide-react`, toasts con `sonner`).
+- **Animación: Motion** (`motion`, versión fijada 14.14.0; importa desde `motion/react`). Animaciones cortas y con propósito; respeta `prefers-reduced-motion`. Para transiciones simples de un solo estado basta con CSS.
+- **Skills del proyecto** (`.claude/skills/`):
+  - `impeccable`: dirección de diseño, `critique`, `audit`, `polish`, `layout`, `typeset`… Las pantallas de esta app son modo *Operate*: precisión y contención, patrones conocidos.
+  - `emil-design-eng`: detalles de interacción (hover, press, popovers, tooltips).
+  - `animate`, `choreograph`, `review-animations`: crear, coordinar y revisar animaciones.
+  - `mobile-native`: que la app se sienta nativa en el móvil.
+  - `break-ui`: probar una pantalla con datos extremos.
+- **Comprobaciones automáticas:** `.claude/settings.json` ejecuta el detector de Impeccable tras cada edición y al terminar. La primera vez descarga su motor desde las releases de GitHub de Impeccable (verificado con `engine-checksums.txt`). Telemetría desactivada en `.impeccable/config.json`.
+- **Dependencias nuevas:** pide confirmación antes de instalar nada y fija versiones publicadas hace más de 2 semanas.
+
+## Origen de las skills de diseño (copiadas a mano, 2/12/2026)
+
+| Skill | Repo | Commit |
+|---|---|---|
+| `impeccable` (+ `.claude/agents/impeccable-*`, hooks en `.claude/settings.json`) | pbakaus/impeccable (Apache 2.0), v4.13.0 | 4832897 |
+| `emil-design-eng`, `animate`, `choreograph`, `review-animations`, `mobile-native`, `break-ui` | emilkowalski/skills (MIT) | f2a50de |
+
+Algunas skills de Emil mencionan otras que no están instaladas (`improve-animations`, `animation-performance`…); si hacen falta, se copian del mismo repo.
