@@ -294,6 +294,13 @@ function Pantalla({
             <span>{tramos.totalPendientes} pendientes</span>
           </div>
           <div className="flex items-center gap-3.5">
+            {/* Kanban de los leads con web (02/12/2026). */}
+            <Link
+              href="/tickets"
+              className="rounded-[4px] border border-borde-fuerte bg-panel px-2.5 py-[5px] text-[12.5px] text-tinta-2 no-underline hover:border-tenue-2"
+            >
+              Tickets
+            </Link>
             <Link
               href={seccion === 'con_web' ? '/webs-mejorables?desde=con-web' : '/webs-mejorables'}
               className="mr-2 rounded-[4px] border border-[#33475f] bg-[#152131] px-2.5 py-[5px] text-[12.5px] text-[#8fb6e0] no-underline hover:border-[#8fb6e0]"

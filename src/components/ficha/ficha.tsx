@@ -43,6 +43,8 @@ import { POR_CODIGO, tonoResultado } from '@/lib/resultados'
 import { tipoTelefono } from '@/lib/toques'
 import type { WebMejorable } from '@/lib/web-mejorable'
 import { baseLista, leerSeccion } from '@/lib/seccion'
+import type { Ticket } from '@/lib/tickets'
+import { BotonTicket } from '@/components/tickets/boton-ticket'
 
 const MONO = 'font-f-mono'
 
@@ -178,6 +180,7 @@ export function Ficha({
   investigacion,
   webMejorable,
   metricas,
+  ticket,
   puesto: puestoDelServidor,
   estadoInicial,
   relojInicial,
@@ -189,6 +192,8 @@ export function Ficha({
   webMejorable: WebMejorable | null
   /** Velocidad, PageSpeed, emails y captura de su web (`data/metricas-web/`), o null. */
   metricas: MetricasWeb | null
+  /** Ticket del kanban (leads con web): el abierto o el último cerrado, y si se puede crear uno. */
+  ticket: { ticket: Ticket | null; puedeCrear: boolean }
   puesto: PuestoEnCola
   estadoInicial: EstadoHorario
   /** Día y hora de Madrid al pintar en el servidor: la misma hora en el HTML y
@@ -314,6 +319,8 @@ export function Ficha({
             <span className="rounded-[4px] border border-[#33475f] bg-[#152131] px-2 py-0.5 text-[12px] text-[#8fb6e0]">🌐 con web</span>
           )}
           <span className="flex-1" />
+          {/* Kanban de leads con web: «Nuevo ticket» o la etapa del que ya tiene. */}
+          <BotonTicket leadKey={negocio.leadKey} ticket={ticket.ticket} puedeCrear={ticket.puedeCrear} />
           {puesto.indice > 0 && <span className="text-[12px] text-f-tenue">← → para moverte por la cola</span>}
           <div className="flex gap-1.5">
             <Flecha hacia="←" destino={puesto.anterior} nicho={puesto.nicho} orden={puesto.orden} seccion={puesto.seccion} />

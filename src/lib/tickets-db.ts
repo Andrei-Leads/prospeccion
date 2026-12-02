@@ -1,0 +1,243 @@
+/**
+ * Consultas del kanban de tickets (02/12/2026). SOLO SERVIDOR: usa el pool de
+ * `db.ts`. Las piezas puras y los tipos están en `tickets.ts`.
+ *
+ * Todo cambio de etapa pasa por las funciones de la base
+ * (`supabase/migrations/20261202000000_tickets.sql`), que comprueban el
+ * movimiento y la versión y escriben el historial en la misma transacción.
+ * Aquí no hay ni un UPDATE a mano sobre `tickets`.
+ *
+ * ⚠️ Excepción a la regla de `db.ts` («sobre `leads` no se escribe»), decidida
+ *    por Ysst el 02/12/2026: al cerrar un ticket como «No interesado» o
+ *    «Descartado», la función de la base pone `leads.no_llamar = true` e
+ *    inserta el toque en `interacciones`. Ese es el único cambio en `leads`, y
+ *    lo hace la base, no este archivo.
+ *
+ * Los errores de las funciones llegan como excepciones de `pg` con SQLSTATE
+ * propio (TK001…); las rutas los traducen con `traducirErrorTicket`.
+ */
+
+import { consulta } from './db'
+import type {
+  Actor,
+  DetalleTicket,
+  Etapa,
+  EtapaManual,
+  EventoTicket,
+  FilaTablero,
+  Informe,
+  TareaResumen,
+  Ticket,
+  TipoTarea,
+} from './tickets'
+
+// ───────────────────────── Conversión de filas ─────────────────────────
+
+const iso = (v: unknown): string | null => (v == null ? null : new Date(v as string | Date).toISOString())
+const num = (v: unknown): number | null => (v == null ? null : Number(v))
+
+type FilaCruda = Record<string, unknown>
+
+function aTicket(f: FilaCruda): Ticket {
+  return {
+    id: Number(f.id),
+    leadKey: String(f.lead_key),
+    etapa: f.etapa as Etapa,
+    abierto: Boolean(f.abierto),
+    creadoAt: iso(f.creado_at)!,
+    actualizadoAt: iso(f.actualizado_at)!,
+    cerradoAt: iso(f.cerrado_at),
+    motivoCierre: (f.motivo_cierre as string | null) ?? null,
+    emailEnviadoAt: iso(f.email_enviado_at),
+    version: Number(f.version),
+    avisoVisto: Boolean(f.aviso_visto),
+  }
+}
+
+function aTarea(f: FilaCruda | null | undefined): TareaResumen | null {
+  if (!f) return null
+  return {
+    id: Number(f.id),
+    tipo: f.tipo as TareaResumen['tipo'],
+    estado: f.estado as TareaResumen['estado'],
+    tomadaPor: (f.tomada_por as string | null) ?? null,
+    tomadaAt: iso(f.tomada_at),
+    intentos: Number(f.intentos),
+    error: (f.error as string | null) ?? null,
+    creadoAt: iso(f.creado_at)!,
+  }
+}
+
+function aFila(f: FilaCruda): FilaTablero {
+  return {
+    ...aTicket(f),
+    lead: {
+      title: (f.title as string | null) ?? null,
+      nicho: (f.nicho as string | null) ?? null,
+      ciudad: (f.ciudad as string | null) ?? null,
+      website: (f.website as string | null) ?? null,
+      phone: (f.phone as string | null) ?? null,
+      reviewCount: num(f.review_count),
+      reviewRating: num(f.review_rating),
+    },
+    tarea: aTarea(f.tarea as FilaCruda | null),
+    informes: (f.informes as FilaTablero['informes'] | null) ?? [],
+    ultimoEvento: aUltimoEvento(f.ultimo_evento as FilaCruda | null),
+  }
+}
+
+function aUltimoEvento(f: FilaCruda | null | undefined): FilaTablero['ultimoEvento'] {
+  if (!f) return null
+  return { a: f.a as Etapa, actor: String(f.actor), fecha: iso(f.fecha)! }
+}
+
+/**
+ * Ticket + datos del lead + su última tarea + qué informes tiene. `to_jsonb`
+ * en la tarea para traerla en la misma consulta sin una columna por campo.
+ */
+const SELECT_FILA = `
+  SELECT t.*,
+         l.title, l.nicho, COALESCE(l.ciudad_real, l.ciudad) AS ciudad, l.website, l.phone,
+         l.review_count, l.review_rating,
+         (SELECT to_jsonb(c) FROM tareas_claude c
+           WHERE c.ticket_id = t.id ORDER BY c.id DESC LIMIT 1) AS tarea,
+         ARRAY(SELECT DISTINCT i.tipo FROM informes i WHERE i.ticket_id = t.id) AS informes,
+         (SELECT jsonb_build_object('a', e.a, 'actor', e.actor, 'fecha', e.fecha) FROM ticket_eventos e
+           WHERE e.ticket_id = t.id ORDER BY e.fecha DESC, e.id DESC LIMIT 1) AS ultimo_evento
+    FROM tickets t
+    JOIN leads l ON l.lead_key = t.lead_key`
+
+// ───────────────────────── Lecturas ─────────────────────────
+
+/**
+ * Tablero: tickets abiertos, del más antiguo al más nuevo dentro de cada
+ * etapa. Antes, aplica el paso automático a «Llamar» (sin pg_cron: se hace al
+ * cargar). `movidos` sirve para el aviso «N tickets pasaron a Llamar».
+ */
+export async function listarTablero(): Promise<{ movidos: number; tickets: FilaTablero[] }> {
+  const movidos = await pasarALlamar()
+  const filas = await consulta<FilaCruda>(`${SELECT_FILA} WHERE t.abierto ORDER BY t.actualizado_at, t.id`)
+  return { movidos, tickets: filas.map(aFila) }
+}
+
+/** Tickets cerrados (cliente, descartado, no interesado), el más reciente primero. */
+export async function listarCerrados(): Promise<FilaTablero[]> {
+  const filas = await consulta<FilaCruda>(`${SELECT_FILA} WHERE NOT t.abierto ORDER BY t.cerrado_at DESC, t.id DESC`)
+  return filas.map(aFila)
+}
+
+/** Ticket con historial, todas las versiones de sus informes y sus tareas. null si no existe. */
+export async function obtenerTicket(id: number): Promise<DetalleTicket | null> {
+  const [fila] = await consulta<FilaCruda>(`${SELECT_FILA} WHERE t.id = $1`, [id])
+  if (!fila) return null
+  const [eventos, informes, tareas] = await Promise.all([
+    consulta<FilaCruda>(
+      'SELECT id, de, a, actor, nota, fecha FROM ticket_eventos WHERE ticket_id = $1 ORDER BY fecha, id',
+      [id],
+    ),
+    consulta<FilaCruda>(
+      `SELECT id, tipo, version, contenido_md, datos, creado_por, creado_at
+         FROM informes WHERE ticket_id = $1 ORDER BY tipo, version DESC`,
+      [id],
+    ),
+    consulta<FilaCruda>('SELECT * FROM tareas_claude WHERE ticket_id = $1 ORDER BY id DESC', [id]),
+  ])
+  return {
+    ...aFila(fila),
+    eventos: eventos.map(
+      (e): EventoTicket => ({
+        id: Number(e.id),
+        de: (e.de as Etapa | null) ?? null,
+        a: e.a as Etapa,
+        actor: String(e.actor),
+        nota: (e.nota as string | null) ?? null,
+        fecha: iso(e.fecha)!,
+      }),
+    ),
+    informesCompletos: informes.map(
+      (i): Informe => ({
+        id: Number(i.id),
+        tipo: i.tipo as Informe['tipo'],
+        version: Number(i.version),
+        contenidoMd: String(i.contenido_md),
+        datos: i.datos ?? null,
+        creadoPor: String(i.creado_por),
+        creadoAt: iso(i.creado_at)!,
+      }),
+    ),
+    tareas: tareas.map((t) => aTarea(t)!),
+  }
+}
+
+/** Ticket abierto de un lead, o null (para la ficha del lead). */
+export async function ticketAbiertoDeLead(leadKey: string): Promise<Ticket | null> {
+  const [f] = await consulta<FilaCruda>('SELECT * FROM tickets WHERE lead_key = $1 AND abierto', [leadKey])
+  return f ? aTicket(f) : null
+}
+
+/**
+ * Para el botón «Nuevo» de la ficha: el ticket más reciente del lead (abierto
+ * primero; si no, el último cerrado) y si se le puede crear uno. Mismas reglas
+ * que `crear_ticket`: con web (`sin_web = false` y `website` no vacío), sin
+ * «no llamar» y sin ningún ticket antes (uno cerrado como «Cliente» tampoco
+ * deja crear otro). La base vuelve a comprobarlo al crear.
+ */
+export async function situacionTicketDeLead(
+  leadKey: string,
+): Promise<{ ticket: Ticket | null; puedeCrear: boolean; noLlamar: boolean }> {
+  const [f] = await consulta<FilaCruda>(
+    `SELECT l.sin_web, l.website, l.no_llamar,
+            (SELECT to_jsonb(t) FROM tickets t
+              WHERE t.lead_key = l.lead_key ORDER BY t.abierto DESC, t.id DESC LIMIT 1) AS ticket
+       FROM leads l WHERE l.lead_key = $1`,
+    [leadKey],
+  )
+  if (!f) return { ticket: null, puedeCrear: false, noLlamar: false }
+  const ticket = f.ticket ? aTicket(f.ticket as FilaCruda) : null
+  const noLlamar = Boolean(f.no_llamar)
+  const conWeb = f.sin_web === false && typeof f.website === 'string' && f.website.trim() !== ''
+  return { ticket, puedeCrear: !ticket && !noLlamar && conWeb, noLlamar }
+}
+
+// ───────────────────────── Escrituras (solo por funciones) ─────────────────────────
+
+/** «Nuevo»: ticket + tarea `analizar` pendiente. Rechaza «no llamar», sin web o ya abierto. */
+export async function crearTicket(leadKey: string, actor: Actor = 'ysst'): Promise<Ticket> {
+  const [f] = await consulta<FilaCruda>('SELECT * FROM crear_ticket($1, $2)', [leadKey, actor])
+  return aTicket(f)
+}
+
+/** Mueve a mano con la versión que vio la pantalla (conflicto → TK001). Solo etapas manuales. */
+export async function moverTicket(
+  id: number,
+  a: EtapaManual,
+  version: number,
+  nota: string | null = null,
+  actor: Actor = 'ysst',
+): Promise<Ticket> {
+  const [f] = await consulta<FilaCruda>('SELECT * FROM mover_ticket($1, $2, $3, $4, $5)', [id, a, actor, version, nota])
+  return aTicket(f)
+}
+
+/** «Marcar como enviado»: web_analizada → email_enviado. */
+export async function marcarEmailEnviado(id: number, version: number, actor: Actor = 'ysst'): Promise<Ticket> {
+  const [f] = await consulta<FilaCruda>('SELECT * FROM marcar_email_enviado($1, $2, $3)', [id, version, actor])
+  return aTicket(f)
+}
+
+/** La alerta de «pasó a Llamar» ya se vio. No sube la versión. */
+export async function marcarAvisoVisto(id: number): Promise<void> {
+  await consulta('SELECT marcar_aviso_visto($1)', [id])
+}
+
+/** Email sin respuesta en 2 días laborables → «Llamar». Devuelve cuántos movió. */
+export async function pasarALlamar(): Promise<number> {
+  const [f] = await consulta<{ n: number }>('SELECT pasar_a_llamar() AS n')
+  return Number(f?.n ?? 0)
+}
+
+/** Reintento de un análisis fallido o «Construir la web». */
+export async function crearTarea(id: number, tipo: TipoTarea): Promise<TareaResumen> {
+  const [f] = await consulta<FilaCruda>('SELECT * FROM crear_tarea($1, $2)', [id, tipo])
+  return aTarea(f)!
+}

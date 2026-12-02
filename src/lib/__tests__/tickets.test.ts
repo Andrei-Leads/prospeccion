@@ -1,0 +1,125 @@
+/**
+ * Pruebas del kanban de tickets. Lo que se protege: que el espejo de los
+ * movimientos sea el mismo que la base (ni uno más: un botón que la base
+ * rechaza es un error en la cara de Ysst), que un cerrado no se reabra, que
+ * «Llamar» llegue el día laborable que toca y que el comando copiado sea
+ * exactamente el que espera Claude Code.
+ */
+
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import {
+  COLUMNAS,
+  ETAPAS,
+  ETAPAS_CERRADAS,
+  actorValido,
+  comandoAnalizar,
+  diaLlamar,
+  diaMadrid,
+  diasLaborablesEntre,
+  movimientosDesde,
+  esEtapaManual,
+  movimientosManuales,
+  transicionPermitida,
+  traducirErrorTicket,
+} from '../tickets.ts'
+
+test('columnas: las 8 abiertas, en el orden del tablero', () => {
+  assert.deepEqual(
+    COLUMNAS.map((c) => c.etapa),
+    ['nuevo', 'analizando', 'web_analizada', 'email_enviado', 'llamar', 'interesado', 'web_construida', 'web_ensenada'],
+  )
+  assert.equal(COLUMNAS[2].etiqueta, 'Web analizada')
+})
+
+test('26 transiciones, igual que transicion_permitida en SQL', () => {
+  let n = 0
+  for (const de of ETAPAS) for (const a of ETAPAS) if (transicionPermitida(de, a)) n++
+  assert.equal(n, 26)
+})
+
+test('movimientos de la especificación', () => {
+  assert.ok(transicionPermitida('nuevo', 'analizando'))
+  assert.ok(transicionPermitida('analizando', 'nuevo'))
+  assert.ok(transicionPermitida('email_enviado', 'llamar'))
+  assert.ok(transicionPermitida('llamar', 'interesado'))
+  assert.ok(transicionPermitida('web_ensenada', 'cliente'))
+  assert.ok(!transicionPermitida('nuevo', 'web_analizada'))
+  assert.ok(!transicionPermitida('llamar', 'email_enviado'))
+  assert.ok(!transicionPermitida('nuevo', 'cliente'))
+  assert.ok(!transicionPermitida('nuevo', 'nuevo'))
+})
+
+test('cierres definitivos desde cualquier abierta; un cerrado no se mueve nunca', () => {
+  for (const de of COLUMNAS.map((c) => c.etapa)) {
+    assert.ok(transicionPermitida(de, 'descartado'), de)
+    assert.ok(transicionPermitida(de, 'no_interesado'), de)
+  }
+  for (const de of ETAPAS_CERRADAS) assert.deepEqual(movimientosDesde(de), [], de)
+})
+
+test('botones manuales: los de Claude y sistema no salen; los cierres, al final', () => {
+  assert.deepEqual(movimientosManuales('email_enviado'), ['interesado', 'descartado', 'no_interesado'])
+  assert.deepEqual(movimientosManuales('nuevo'), ['descartado', 'no_interesado'])
+  assert.deepEqual(movimientosManuales('web_ensenada'), ['cliente', 'descartado', 'no_interesado'])
+  assert.deepEqual(movimientosManuales('interesado'), ['descartado', 'no_interesado'])
+  assert.deepEqual(movimientosManuales('web_construida'), ['web_ensenada', 'descartado', 'no_interesado'])
+  assert.ok(!esEtapaManual('email_enviado') && !esEtapaManual('llamar') && !esEtapaManual('analizando'))
+})
+
+test('comando para Claude Code', () => {
+  assert.equal(comandoAnalizar('ChIJ_abc-123'), '/analizar-web ChIJ_abc-123')
+  assert.throws(() => comandoAnalizar('a; rm -rf /'))
+  assert.throws(() => comandoAnalizar(''))
+})
+
+test('días laborables: solo los terminados, como en SQL', () => {
+  // 4/12/2026 es viernes.
+  assert.equal(diasLaborablesEntre('2026-12-04', '2026-12-05'), 0)
+  assert.equal(diasLaborablesEntre('2026-12-04', '2026-12-07'), 0) // el lunes aún no ha terminado
+  assert.equal(diasLaborablesEntre('2026-12-04', '2026-12-08'), 1)
+  assert.equal(diasLaborablesEntre('2026-12-04', '2026-12-09'), 2)
+  assert.equal(diasLaborablesEntre('2026-12-07', '2026-12-09'), 1) // lunes → miércoles: solo martes
+  assert.equal(diasLaborablesEntre('2026-12-05', '2026-12-08'), 1)
+  assert.equal(diasLaborablesEntre('2026-12-08', '2026-12-08'), 0)
+  assert.equal(diasLaborablesEntre('mal', '2026-12-08'), 0)
+  assert.equal(diaLlamar('2026-12-04'), '2026-12-09') // viernes → miércoles (lunes y martes enteros)
+  assert.equal(diaLlamar('2026-12-05'), '2026-12-09') // sábado → miércoles
+  assert.equal(diaLlamar('2026-12-07'), '2026-12-10') // lunes → jueves
+  assert.equal(diaLlamar('2026-12-31'), '2027-01-05') // cambio de año, sin festivos
+  // diaLlamar y diasLaborablesEntre cuentan lo mismo
+  for (const enviado of ['2026-12-04', '2026-12-05', '2026-12-07', '2026-12-31']) {
+    const dia = diaLlamar(enviado)
+    assert.equal(diasLaborablesEntre(enviado, dia), 2)
+    const antes = new Date(Date.parse(`${dia}T12:00:00Z`) - 86_400_000).toISOString().slice(0, 10)
+    assert.ok(diasLaborablesEntre(enviado, antes) < 2)
+  }
+})
+
+test('el día cuenta en hora de Madrid', () => {
+  // 23:30 del viernes en Madrid es 22:30 UTC: sigue siendo viernes.
+  assert.equal(diaMadrid('2026-12-04T22:30:00Z'), '2026-12-04')
+  assert.equal(diaMadrid('2026-12-04T23:30:00Z'), '2026-12-05')
+})
+
+test('actores válidos', () => {
+  assert.ok(actorValido('ysst'))
+  assert.ok(actorValido('sistema'))
+  assert.ok(actorValido('claude:sesion_01.a'))
+  assert.ok(!actorValido('claude:'))
+  assert.ok(!actorValido('pepe'))
+  assert.ok(!actorValido('claude:a b'))
+})
+
+test('errores de la base → HTTP', () => {
+  assert.deepEqual(traducirErrorTicket({ code: 'TK001', message: 'Recarga' }), {
+    status: 409,
+    tipo: 'conflicto_version',
+    error: 'Recarga',
+  })
+  assert.equal(traducirErrorTicket({ code: 'TK002', message: 'x' })?.status, 422)
+  assert.equal(traducirErrorTicket({ code: 'TK003', message: 'x' })?.status, 422)
+  assert.equal(traducirErrorTicket({ code: '23505' })?.error, 'Este lead ya tiene un ticket abierto.')
+  assert.equal(traducirErrorTicket({ code: '42P01', message: 'x' }), null)
+  assert.equal(traducirErrorTicket(new Error('x')), null)
+})
