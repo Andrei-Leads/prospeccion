@@ -39,7 +39,7 @@ Decisiones de Ysst (2/12/2026):
 
 Por defecto (reversibles): alerta solo en la app; Claude solo redacta el email y Ysst lo envía y pulsa «Marcar como enviado»; el paso a «Llamar» se aplica al cargar el tablero, sin pg_cron.
 
-**Estado:** construido en la rama `claude/project-thread-hi6mlc` (PR). Pruebas SQL, unitarias, lint, tipos y build en verde. **La migración `20261202000000_tickets.sql` no está aplicada en Supabase**: hasta que Ysst la aplique, `/tickets` muestra la pantalla de error y la ficha sale sin el botón «Nuevo ticket».
+**Estado:** construido (PR #4). Migración `20261202000000_tickets.sql` **aplicada en Supabase** el 2/12/2026. «2 días laborables» = días completos (enviado el viernes → «Llamar» el miércoles).
 
 - Base: `tickets`, `ticket_eventos` (historial, solo inserción), `tareas_claude` (cola con `SKIP LOCKED`, lease de 45 min, 3 intentos; solo termina una tarea quien la tomó) e `informes` (`brief`, `email`, `construccion`, `web`; versión nueva en cada ejecución). Todo cambio de etapa, solo con sus funciones.
 - Ysst pone a mano solo: Interesado, Web enseñada, Cliente, No interesado y Descartado («Email enviado» con su botón). Las demás etapas las pone la cola de Claude o el sistema.
