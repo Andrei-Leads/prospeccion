@@ -4,7 +4,9 @@
 
 ## 2/12/2026
 
-- **Cambio — kanban de tickets construido** (rama `claude/project-thread-hi6mlc`, en PR; **migración sin aplicar**):
+- **Cambio — migración `20261202000000_tickets.sql` aplicada en Supabase** (OK de Ysst, 21:25 h, por el conector). Comprobado: 4 tablas, funciones, `anon` sin acceso; el asesor de seguridad solo avisa de «RLS sin políticas» (es lo buscado).
+- **Decisión:** «2 días laborables» = días completos; enviado el viernes → «Llamar» el miércoles (Ysst lo confirma).
+- **Cambio — kanban de tickets construido** (PR #4):
   - Migración `supabase/migrations/20261202000000_tickets.sql` (solo añade): `tickets`, `ticket_eventos` (solo inserción), `tareas_claude` (cola con `SKIP LOCKED` y lease de 45 min, 3 intentos) e `informes` (versión nueva en cada ejecución). Todo movimiento pasa por funciones (`crear_ticket`, `mover_ticket`, `marcar_email_enviado`, `pasar_a_llamar`, `tomar_tarea`, `terminar_tarea`, `guardar_informe`, `crear_tarea`) en la misma transacción que su historial. Pruebas en `supabase/tests/tickets.sql` (Postgres 16 local).
   - App: `/tickets` (tablero de 8 columnas, alerta y contador de «pasó a Llamar»), `/tickets/[id]` (detalle, informes, historial, tareas), `/tickets/cerrados`, rutas `api/tickets/*`, botón «Nuevo ticket» en la ficha de los leads con web y `app/tickets/error.tsx`.
   - Skills `/analizar-web`, `/informe-completo` y `/construir-web` en `.claude/skills/`.
