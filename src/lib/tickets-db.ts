@@ -264,3 +264,56 @@ export async function crearTarea(id: number, tipo: TipoTarea): Promise<TareaResu
   const [f] = await consulta<FilaCruda>('SELECT * FROM crear_tarea($1, $2)', [id, tipo])
   return aTarea(f)!
 }
+
+// ───────────────────────── Email editado por Ysst (3/12/2026) ─────────────────────────
+
+/** Última versión del email del ticket, la última de Claude y la etapa del ticket. */
+export async function emailParaEditar(id: number): Promise<{
+  etapa: Etapa
+  ultimo: { version: number; contenidoMd: string; datos: unknown } | null
+  versionClaude: number | null
+} | null> {
+  const [f] = await consulta<FilaCruda>(
+    `SELECT t.etapa,
+            (SELECT to_jsonb(x) FROM (SELECT version, contenido_md, datos FROM informes
+               WHERE ticket_id = t.id AND tipo = 'email' ORDER BY version DESC LIMIT 1) x) AS ultimo,
+            (SELECT max(version) FROM informes
+              WHERE ticket_id = t.id AND tipo = 'email' AND creado_por LIKE 'claude:%') AS version_claude
+       FROM tickets t WHERE t.id = $1`,
+    [id],
+  )
+  if (!f) return null
+  const u = f.ultimo as { version: number; contenido_md: string; datos: unknown } | null
+  return {
+    etapa: f.etapa as Etapa,
+    ultimo: u ? { version: Number(u.version), contenidoMd: String(u.contenido_md), datos: u.datos ?? null } : null,
+    versionClaude: f.version_claude == null ? null : Number(f.version_claude),
+  }
+}
+
+/**
+ * Guarda la versión de Ysst como informe `email` nuevo (autor `ysst`) con
+ * `guardar_informe`, que ya rechaza tickets cerrados y leads «no llamar».
+ * `datos` deja el rastro para `/analizar-web`: de qué versión partió, cuál era
+ * la última de Claude, la nota y la etapa en la que se editó.
+ */
+export async function guardarEmailEditado(
+  id: number,
+  md: string,
+  datos: { asunto: string; editado_de: number; original_claude: number | null; nota: string | null; etapa: Etapa },
+): Promise<Informe> {
+  const [i] = await consulta<FilaCruda>(
+    `SELECT id, tipo, version, contenido_md, datos, creado_por, creado_at
+       FROM guardar_informe($1, 'email', $2, $3::jsonb, 'ysst')`,
+    [id, md, JSON.stringify({ ...datos, autor: 'ysst' })],
+  )
+  return {
+    id: Number(i.id),
+    tipo: 'email',
+    version: Number(i.version),
+    contenidoMd: String(i.contenido_md),
+    datos: i.datos ?? null,
+    creadoPor: String(i.creado_por),
+    creadoAt: iso(i.creado_at)!,
+  }
+}

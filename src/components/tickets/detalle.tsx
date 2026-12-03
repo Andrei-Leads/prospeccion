@@ -17,7 +17,7 @@ import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
-import { CheckIcon, ChevronRightIcon, CopyIcon, ExternalLinkIcon, PhoneIcon, TriangleAlertIcon } from 'lucide-react'
+import { CheckIcon, ChevronRightIcon, CopyIcon, ExternalLinkIcon, PencilIcon, PhoneIcon, TriangleAlertIcon } from 'lucide-react'
 import {
   diaLlamar,
   diaMadrid,
@@ -27,7 +27,9 @@ import {
   ETIQUETA_TAREA,
   etiquetaActor,
   INFO_ETAPA,
+  LIMITES_EMAIL,
   movimientosManuales,
+  partesEmail,
   TIPOS_INFORME,
   type DetalleTicket as Detalle,
   type Etapa,
@@ -37,6 +39,7 @@ import {
   type TipoTarea,
 } from '@/lib/tickets'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import {
   AlertDialog,
@@ -354,6 +357,7 @@ function Ahora({ t, ahora, refrescar }: { t: Detalle; ahora: string; refrescar: 
             Email enviado{t.emailEnviadoAt ? ` el ${fechaCorta(t.emailEnviadoAt)}` : ''}.
             {llamar && ` Si no contesta, el ticket pasa solo a «Llamar» el ${llamar}.`} Si responde con interés, pulsa «Le interesa».
           </p>
+          <EmailEnviado t={t} refrescar={refrescar} />
         </Panel>
       )
     }
@@ -373,6 +377,7 @@ function Ahora({ t, ahora, refrescar }: { t: Detalle; ahora: string; refrescar: 
               {t.lead.phone}
             </a>
           )}
+          <EmailEnviado t={t} refrescar={refrescar} />
         </Panel>
       )
     case 'interesado': {
@@ -447,18 +452,10 @@ function Ahora({ t, ahora, refrescar }: { t: Detalle; ahora: string; refrescar: 
 
 /* ---------------------------------------------------------------- Email */
 
-/** El borrador viene como «**Asunto:** …» + cuerpo. Se copian por separado y sin asteriscos. */
-function partesEmail(i: Informe): { asunto: string | null; cuerpo: string } {
-  const datos = (i.datos ?? {}) as { asunto?: unknown }
-  const linea = i.contenidoMd.match(/^\s*\**\s*Asunto:?\s*\**:?\s*(.+)$/im)
-  const asunto = typeof datos.asunto === 'string' ? datos.asunto : (linea?.[1]?.replace(/\*\*/g, '').trim() ?? null)
-  const cuerpo = (linea ? i.contenidoMd.replace(linea[0], '') : i.contenidoMd).replace(/\*\*(.+?)\*\*/g, '$1').trim()
-  return { asunto, cuerpo }
-}
-
 function PanelEmail({ t, refrescar }: { t: Detalle; refrescar: Refrescar }) {
   const email = ultimo(t.informesCompletos, 'email')
   const [enviando, setEnviando] = useState(false)
+  const [editando, setEditando] = useState(false)
 
   async function copiar(texto: string, que: string) {
     if (await copiarTexto(texto)) toast.success(`${que} copiado`, { description: 'Pégalo en tu correo.' })
@@ -483,6 +480,13 @@ function PanelEmail({ t, refrescar }: { t: Detalle; refrescar: Refrescar }) {
       </Panel>
     )
 
+  if (editando)
+    return (
+      <Panel titulo="Ahora: enviar el email">
+        <EditorEmail t={t} email={email} refrescar={refrescar} cerrar={() => setEditando(false)} />
+      </Panel>
+    )
+
   const { asunto, cuerpo } = partesEmail(email)
   return (
     <Panel titulo="Ahora: enviar el email">
@@ -500,7 +504,8 @@ function PanelEmail({ t, refrescar }: { t: Detalle; refrescar: Refrescar }) {
           {cuerpo}
         </div>
         <div className="border-t border-borde-suave px-3 py-1.5 text-[11.5px] text-fantasma">
-          Versión {email.version} · {fechaHora(email.creadoAt)} · {etiquetaActor(email.creadoPor)}
+          Versión {email.version} · {fechaHora(email.creadoAt)} ·{' '}
+          {email.creadoPor === 'ysst' ? 'tu versión' : etiquetaActor(email.creadoPor)}
         </div>
       </div>
       <div className="flex flex-wrap gap-2">
@@ -514,12 +519,130 @@ function PanelEmail({ t, refrescar }: { t: Detalle; refrescar: Refrescar }) {
           <CopyIcon aria-hidden />
           Copiar email
         </Button>
+        <Button variant="outline" className="h-9" onClick={() => setEditando(true)}>
+          <PencilIcon aria-hidden />
+          Editar
+        </Button>
         <Button className="h-10 w-full sm:ml-auto sm:h-9 sm:w-auto" onClick={marcar} disabled={enviando}>
           <CheckIcon aria-hidden />
           {enviando ? 'Guardando…' : 'Marcar como enviado'}
         </Button>
       </div>
     </Panel>
+  )
+}
+
+/**
+ * Después de enviarlo: si al enviarlo Ysst cambió algo, lo deja aquí para que
+ * `/analizar-web` aprenda de lo que de verdad salió.
+ */
+function EmailEnviado({ t, refrescar }: { t: Detalle; refrescar: Refrescar }) {
+  const email = ultimo(t.informesCompletos, 'email')
+  const [editando, setEditando] = useState(false)
+  if (!email) return null
+  if (editando) return <EditorEmail t={t} email={email} refrescar={refrescar} cerrar={() => setEditando(false)} />
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+      <Button variant="outline" className="h-9" onClick={() => setEditando(true)}>
+        <PencilIcon aria-hidden />
+        Editar el email enviado
+      </Button>
+      <span className="text-[12.5px] text-pretty text-apagado">
+        {email.creadoPor === 'ysst'
+          ? `Guardada tu versión (v${email.version}).`
+          : '¿Lo cambiaste al enviarlo? Pega aquí lo que enviaste.'}
+      </span>
+    </div>
+  )
+}
+
+/**
+ * Ysst reescribe el borrador con su estilo y, si quiere, dice por qué. Se
+ * guarda como versión nueva (autor «ysst»); la de Claude se queda en
+ * «Informes». Los próximos emails de `/analizar-web` copian su estilo.
+ */
+function EditorEmail({
+  t,
+  email,
+  refrescar,
+  cerrar,
+}: {
+  t: Detalle
+  email: Informe
+  refrescar: Refrescar
+  cerrar: () => void
+}) {
+  const inicial = partesEmail(email)
+  const [asunto, setAsunto] = useState(inicial.asunto ?? '')
+  const [cuerpo, setCuerpo] = useState(inicial.cuerpo)
+  const [nota, setNota] = useState('')
+  const [guardando, setGuardando] = useState(false)
+  const sinCambios = asunto.trim() === (inicial.asunto ?? '').trim() && cuerpo.trim() === inicial.cuerpo.trim()
+
+  async function guardar(e: React.FormEvent) {
+    e.preventDefault()
+    setGuardando(true)
+    const r = await postApi(`/api/tickets/${t.id}/email-editado`, {
+      asunto,
+      cuerpo,
+      nota: nota.trim() || null,
+      base: email.version,
+    })
+    setGuardando(false)
+    if (!r.ok) return avisarError(r, refrescar)
+    toast.success('Tu versión está guardada', { description: 'Claude la usará como ejemplo en los próximos emails.' })
+    cerrar()
+    refrescar()
+  }
+
+  return (
+    <form onSubmit={guardar} className="flex flex-col gap-3">
+      <p className="m-0 text-[13.5px] text-pretty text-tenue">
+        Escríbelo como lo enviarías tú. Se guarda como versión nueva (la de Claude se queda en «Informes») y los próximos
+        emails copiarán tu estilo.
+      </p>
+      <label className="flex flex-col gap-1.5 text-[13px] text-tenue">
+        Asunto
+        <Input
+          value={asunto}
+          onChange={(e) => setAsunto(e.target.value)}
+          maxLength={LIMITES_EMAIL.asunto}
+          required
+          className="h-9 bg-lienzo text-base sm:text-sm"
+        />
+      </label>
+      <label className="flex flex-col gap-1.5 text-[13px] text-tenue">
+        Email
+        <Textarea
+          value={cuerpo}
+          onChange={(e) => setCuerpo(e.target.value)}
+          maxLength={LIMITES_EMAIL.cuerpo}
+          required
+          rows={14}
+          className="min-h-[16rem] bg-lienzo text-base leading-relaxed sm:text-sm"
+        />
+      </label>
+      <label className="flex flex-col gap-1.5 text-[13px] text-tenue">
+        ¿Por qué lo cambias? (opcional)
+        <Textarea
+          value={nota}
+          onChange={(e) => setNota(e.target.value)}
+          maxLength={LIMITES_EMAIL.nota}
+          rows={2}
+          placeholder="Ej.: más cercano, sin tecnicismos, quito la segunda mejora…"
+          className="bg-lienzo text-base sm:text-sm"
+        />
+      </label>
+      <div className="flex flex-wrap justify-end gap-2">
+        <Button type="button" variant="outline" className="h-9" onClick={cerrar} disabled={guardando}>
+          Cancelar
+        </Button>
+        <Button type="submit" className="h-9" disabled={guardando || sinCambios || !asunto.trim() || !cuerpo.trim()}>
+          <CheckIcon aria-hidden />
+          {guardando ? 'Guardando…' : 'Guardar mi versión'}
+        </Button>
+      </div>
+    </form>
   )
 }
 

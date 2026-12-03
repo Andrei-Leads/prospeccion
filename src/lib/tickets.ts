@@ -377,3 +377,56 @@ export function traducirErrorTicket(e: unknown): ErrorTicket | null {
           : 'No se pudo completar la operación.'
   return { status, tipo, error }
 }
+
+// ───────────────────────── Email editado por Ysst (3/12/2026) ─────────────────────────
+// Ysst reescribe el borrador de Claude con su estilo. Se guarda como versión
+// nueva del informe `email` (autor `ysst`); el original de Claude no se toca.
+// `/analizar-web` lee los pares «original de Claude → versión de Ysst» (y la
+// nota de por qué) antes de escribir el siguiente email.
+
+export const LIMITES_EMAIL = { asunto: 200, cuerpo: 5000, nota: 1000 } as const
+
+/** El borrador viene como «**Asunto:** …» + cuerpo. Se separan y sin asteriscos. */
+export function partesEmail(i: Pick<Informe, 'contenidoMd' | 'datos'>): { asunto: string | null; cuerpo: string } {
+  const datos = (i.datos ?? {}) as { asunto?: unknown }
+  const linea = i.contenidoMd.match(/^\s*\**\s*Asunto:?\s*\**:?\s*(.+)$/im)
+  const asunto = typeof datos.asunto === 'string' ? datos.asunto : (linea?.[1]?.replace(/\*\*/g, '').trim() ?? null)
+  const cuerpo = (linea ? i.contenidoMd.replace(linea[0], '') : i.contenidoMd).replace(/\*\*(.+?)\*\*/g, '$1').trim()
+  return { asunto, cuerpo }
+}
+
+/** Mismo formato que escribe la skill: `**Asunto:** …`, línea en blanco y cuerpo. */
+export function componerEmailMd(asunto: string, cuerpo: string): string {
+  return `**Asunto:** ${asunto.trim()}\n\n${cuerpo.trim()}\n`
+}
+
+const normalizar = (s: string) => s.replace(/\r\n/g, '\n').trim()
+
+export type EdicionEmail = { asunto: string; cuerpo: string; nota: string | null; base: number }
+
+/**
+ * Valida lo que llega de la pantalla. Devuelve la edición limpia o el error en
+ * español. `anterior` es la versión sobre la que editó Ysst: si no cambió ni el
+ * asunto ni el cuerpo, no hay nada que aprender y no se guarda.
+ */
+export function validarEdicionEmail(
+  c: Record<string, unknown>,
+  anterior: { asunto: string | null; cuerpo: string } | null,
+): { ok: true; edicion: EdicionEmail } | { ok: false; error: string } {
+  const { asunto, cuerpo, nota, base } = c
+  if (typeof base !== 'number' || !Number.isInteger(base) || base < 1)
+    return { ok: false, error: 'Falta la versión del email que editaste.' }
+  if (typeof asunto !== 'string' || !normalizar(asunto)) return { ok: false, error: 'Falta el asunto.' }
+  if (typeof cuerpo !== 'string' || !normalizar(cuerpo)) return { ok: false, error: 'Falta el texto del email.' }
+  if (nota != null && typeof nota !== 'string') return { ok: false, error: 'La nota no es válida.' }
+  const a = normalizar(asunto)
+  const b = normalizar(cuerpo)
+  const n = typeof nota === 'string' && normalizar(nota) ? normalizar(nota) : null
+  if (a.includes('\n')) return { ok: false, error: 'El asunto va en una sola línea.' }
+  if (a.length > LIMITES_EMAIL.asunto) return { ok: false, error: `El asunto pasa de ${LIMITES_EMAIL.asunto} caracteres.` }
+  if (b.length > LIMITES_EMAIL.cuerpo) return { ok: false, error: `El email pasa de ${LIMITES_EMAIL.cuerpo} caracteres.` }
+  if (n && n.length > LIMITES_EMAIL.nota) return { ok: false, error: `La nota pasa de ${LIMITES_EMAIL.nota} caracteres.` }
+  if (anterior && normalizar(anterior.asunto ?? '') === a && normalizar(anterior.cuerpo) === b)
+    return { ok: false, error: 'No has cambiado nada del email.' }
+  return { ok: true, edicion: { asunto: a, cuerpo: b, nota: n, base } }
+}

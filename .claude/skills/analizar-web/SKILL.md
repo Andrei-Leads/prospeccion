@@ -7,6 +7,8 @@ disable-model-invocation: true
 
 # /analizar-web <lead_key>
 
+> **v3 (3/12/2026):** el email copia el estilo de Ysst: lee `estilo-emails.md` y los últimos borradores que Ysst reescribió en la app (paso 5), y cada 5 ediciones propone actualizar el estilo (paso 8).
+>
 > **v2 (3/12/2026):** 6 subagentes (se añaden competencia local y presencia fuera de la web), PageSpeed con clave, axe-core, cookies medidas, dominio y correo, y cada hallazgo etiquetado para el dueño o técnico. v1: 2/12/2026. Los encargos de los subagentes están al final de este archivo para que Ysst los edite.
 
 Lead: `$ARGUMENTS`
@@ -212,6 +214,43 @@ Reglas: mejoras que un dueño entienda («en el móvil tarda 9 segundos en verse
 
 ### 5. Escribir el borrador de email
 
+**Primero, el estilo de Ysst** (desde el 3/12/2026). Ysst reescribe los borradores en la app (ticket → «Editar») y cada versión suya queda como informe `email` nuevo con `creado_por = 'ysst'`; el original de Claude no se toca. Antes de escribir:
+
+1. Lee [`estilo-emails.md`](estilo-emails.md) (en esta misma carpeta): sus reglas de voz, estructura y palabras.
+2. Trae los últimos pares «borrador de Claude → versión final de Ysst», con su nota:
+
+   ```sql
+   with final_ysst as (
+     select distinct on (e.ticket_id) e.ticket_id, e.version, e.contenido_md, e.datos, e.creado_at
+       from public.informes e
+      where e.tipo = 'email' and e.creado_por = 'ysst'
+      order by e.ticket_id, e.version desc
+   )
+   select l.title as negocio, l.category, l.nicho, t.etapa,
+          (select o.contenido_md from public.informes o
+            where o.ticket_id = f.ticket_id and o.tipo = 'email'
+              and o.creado_por like 'claude:%' and o.version < f.version
+            order by o.version desc limit 1) as borrador_claude,
+          f.contenido_md as version_ysst,
+          (select string_agg(n.datos->>'nota', ' / ' order by n.version)
+             from public.informes n
+            where n.ticket_id = f.ticket_id and n.tipo = 'email' and n.creado_por = 'ysst'
+              and nullif(n.datos->>'nota', '') is not null) as notas,
+          f.creado_at
+     from final_ysst f
+     join public.tickets t on t.id = f.ticket_id
+     join public.leads l on l.lead_key = t.lead_key
+    order by f.creado_at desc
+    limit 8;
+   ```
+
+3. Compara cada par: qué quitó, qué añadió, cómo cambió el saludo, el largo, el tono, el cierre. Las **notas** dicen el porqué: pesan más que la diferencia de texto. Da más peso a los pares más recientes y a los del mismo nicho.
+4. Escribe el borrador **como lo habría escrito Ysst**. Si `estilo-emails.md` y un ejemplo chocan, gana el archivo. Si no hay ni reglas ni ejemplos, usa solo las reglas de abajo.
+
+No copies frases de un ejemplo que hablen de otro negocio (sus mejoras, su nombre, su ciudad): se copia el **estilo**, no el contenido.
+
+Reglas fijas (se cumplen siempre, también por encima del estilo):
+
 En español, de **Andrei Leads**, para que Ysst lo envíe desde su correo. Reglas:
 
 - **Corto:** asunto + 5–8 líneas.
@@ -253,7 +292,7 @@ select id, version from public.guardar_informe(
 
 ```json
 {
-  "skill": "analizar-web", "version_skill": "v2",
+  "skill": "analizar-web", "version_skill": "v3",
   "url": "...", "fecha": "AAAA-MM-DD",
   "mejoras": [{"titulo": "...", "evidencia": "...", "por_que": "...", "prioridad": 1}],
   "frase_email": "...",
@@ -276,7 +315,7 @@ select id, version from public.guardar_informe(
 }
 ```
 
-`datos` del email: `{"asunto": "...", "mejoras_usadas": [1, 2], "skill": "analizar-web", "version_skill": "v2"}`.
+`datos` del email: `{"asunto": "...", "mejoras_usadas": [1, 2], "ejemplos_estilo": <cuántos pares de Ysst leíste>, "skill": "analizar-web", "version_skill": "v3"}`.
 
 Los campos que no se pudieron comprobar van a `null` y a `sin_comprobar`; nunca un valor inventado.
 
@@ -298,7 +337,8 @@ Corta, en español:
 1. Las 3–5 mejoras en una línea cada una.
 2. El borrador del email completo, listo para copiar.
 3. Lo que no se pudo comprobar.
-4. Recordatorio: «Revísalo, envíalo desde tu correo y pulsa "Marcar como enviado" en el tablero. Si en 2 días laborables no contesta, el ticket pasa solo a "Llamar".»
+4. Recordatorio: «Revísalo (si lo cambias, pulsa "Editar" en el ticket y guarda tu versión: así aprendo tu estilo), envíalo desde tu correo y pulsa "Marcar como enviado" en el tablero. Si en 2 días laborables no contesta, el ticket pasa solo a "Llamar".»
+5. **Si toca revisar el estilo:** cuenta las versiones de Ysst posteriores a la «Última revisión» de `estilo-emails.md` (`select count(*) from public.informes where tipo = 'email' and creado_por = 'ysst' and creado_at >= '<fecha de la última revisión>'`). Si son **5 o más**, propón al final, en una lista corta, los cambios a `estilo-emails.md` que ves repetidos en esos pares (por ejemplo: «En 4 de 5 quitas la segunda mejora: ¿la hago regla?»). **No edites el archivo** hasta que Ysst diga que sí; cuando lo diga, actualiza las reglas, la «Última revisión» y el «Historial».
 
 ## Encargos de los subagentes
 
