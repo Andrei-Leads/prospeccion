@@ -6,6 +6,7 @@ import { usuarioActual } from '@/lib/supabase/servidor'
 import { Toaster } from '@/components/ui/sonner'
 import { ProveedorTema } from '@/components/tema/proveedor'
 import { BotonTema } from '@/components/tema/boton-tema'
+import { Buscador } from '@/components/buscar/buscador'
 
 // El diseño usa IBM Plex Mono para todo lo que es dato (teléfono, horas,
 // identificadores) y una pila de palo seco del sistema para el texto.
@@ -37,6 +38,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           {/* Avisos de los tickets («Copiado: /analizar-web …»). Arriba en el
               centro: abajo a la derecha tapan el botón «Salir». */}
           <Toaster position="top-center" />
+          {/* Buscar un lead por el teléfono que te llama (3/12/2026). */}
+          {usuario && <Buscador />}
           {/* Discreto, abajo a la derecha: la app es de un solo usuario. El
               botón de tema sale también en el login. */}
           <div className="fixed right-2 bottom-2 z-50 flex items-center gap-1.5">
