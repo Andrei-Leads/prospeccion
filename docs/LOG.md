@@ -4,6 +4,13 @@
 
 ## 3/12/2026
 
+- **Cambio — `/analizar-web` v3.1: email de contacto + Lista Robinson** (petición de Ysst: que Claude busque a qué email escribir y lo compruebe en Robinson):
+  - Paso 3a.5: candidatos desde `leads.emails`, la ficha y la web (contacto, aviso legal, privacidad); MX comprobado por DNS sobre HTTPS (MX nulo = no recibe correo, como en DAGO); se prefiere el genérico del propio dominio.
+  - Nuevo `.claude/skills/analizar-web/robinson.mjs` (sin dependencias): hash SHA-256 de «02» + email normalizado y llamada firmada (AWS SigV4) a `api.listarobinson.es/v1/api/user`, según el cliente oficial `adigital-org/slr-client`. Solo viaja el hash. Hashes comprobados contra los tests oficiales; la llamada real está **sin probar** hasta tener claves.
+  - Estados en `datos.email_contacto` del brief: `apto`, `sin_email`, `en_robinson`, `sin_consultar`; si no es `apto`, el borrador empieza con «⚠️ NO ENVIAR…». Se guarda la firma de Adigital (prueba de la consulta; vale 1 mes).
+  - **Falta (Ysst):** registrar Andrei Leads en listarobinson.es/empresas (tarifa bonificada gratis hasta 30.000 consultas/año), generar las claves API y ponerlas en el entorno como `ROBINSON_API_KEY` y `ROBINSON_API_SECRET`.
+  - DAGO (ticket 2): `info@aluminiosdavidgomez.es` sale en su web, pero el dominio tiene MX nulo: el correo rebotaría.
+
 - **Cambio — los emails aprenden el estilo de Ysst** (petición de Ysst: darles su toque personal y que los siguientes salgan con su estilo; OK de Ysst al diseño, editar antes y después de enviar):
   - **App:** botón «Editar» en el borrador del ticket («Web analizada») y «Editar el email enviado» en «Email enviado» y «Llamar». Asunto, texto y «¿Por qué lo cambias?» (opcional). Se guarda como **versión nueva** del informe `email` con `creado_por = 'ysst'` (el original de Claude no se toca) y `datos` = `{asunto, editado_de, original_claude, nota, etapa, autor}`. «Copiar email» copia ya la versión de Ysst.
   - Ruta `POST /api/tickets/[id]/email-editado` (`guardar_informe`, que ya rechaza tickets cerrados y leads «no llamar»); si hay una versión más nueva que la de la pantalla, 409 y recarga; sin cambios, no guarda. **Sin migración.** Lógica pura (`partesEmail`, `componerEmailMd`, `validarEdicionEmail`) en `lib/tickets.ts` con pruebas. `input` de shadcn añadido (sin el paquete `cn` que mete el CLI).
