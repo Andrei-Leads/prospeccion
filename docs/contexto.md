@@ -2,7 +2,7 @@
 
 > Foto del estado del proyecto para el agente que trabaje aquí (local o en la nube). Se actualiza cuando cambia el contexto. El historial de cambios y decisiones está en [`LOG.md`](LOG.md).
 >
-> Última actualización: 2/12/2026.
+> Última actualización: 3/12/2026.
 
 ## Negocio y objetivo
 
@@ -43,6 +43,7 @@ Por defecto (reversibles): alerta solo en la app; Claude solo redacta el email y
 
 - Base: `tickets`, `ticket_eventos` (historial, solo inserción), `tareas_claude` (cola con `SKIP LOCKED`, lease de 45 min, 3 intentos; solo termina una tarea quien la tomó) e `informes` (`brief`, `email`, `construccion`, `web`; versión nueva en cada ejecución). Todo cambio de etapa, solo con sus funciones.
 - Ysst pone a mano solo: Interesado, Web enseñada, Cliente, No interesado y Descartado («Email enviado» con su botón). Las demás etapas las pone la cola de Claude o el sistema.
+- **Arrastre en el tablero (3/12/2026, migración `20261203000000_tickets_mover_libre.sql`, aplicada en Supabase el 3/12/2026):** además, Ysst puede arrastrar una tarjeta de cualquier columna abierta a cualquier otra (o usar su menú «Mover a…»), con `mover_ticket_libre`. Los cierres piden confirmación y nunca se reabren; mismos efectos que el movimiento normal, y la cola de Claude sigue al ticket (encarga `analizar` en «Nuevo»/«Analizando», cancela lo que ya no encaja).
 - Un lead marcado «no llamar» desde la cola de llamadas cierra su ticket como «Descartado» la próxima vez que carga el tablero o que Claude toma o termina una tarea.
 - App: `/tickets`, `/tickets/[id]`, `/tickets/cerrados`, `src/lib/tickets*.ts`, `src/components/tickets/`. Skills: `/analizar-web`, `/informe-completo`, `/construir-web` (ver `CLAUDE.md`).
 

@@ -219,6 +219,29 @@ export async function moverTicket(
   return aTicket(f)
 }
 
+/**
+ * Arrastre del tablero (0003): de cualquier abierta a cualquier otra etapa,
+ * con la versión que vio la pantalla. Mismos efectos que un movimiento normal
+ * (email_enviado_at, tarea de informe completo, cierres definitivos) y la cola
+ * de Claude sigue al ticket. Un cerrado no se reabre (TK002).
+ */
+export async function moverTicketLibre(
+  id: number,
+  a: Etapa,
+  version: number,
+  nota: string | null = null,
+  actor: Actor = 'ysst',
+): Promise<Ticket> {
+  const [f] = await consulta<FilaCruda>('SELECT * FROM mover_ticket_libre($1, $2, $3, $4, $5)', [
+    id,
+    a,
+    actor,
+    version,
+    nota,
+  ])
+  return aTicket(f)
+}
+
 /** «Marcar como enviado»: web_analizada → email_enviado. */
 export async function marcarEmailEnviado(id: number, version: number, actor: Actor = 'ysst'): Promise<Ticket> {
   const [f] = await consulta<FilaCruda>('SELECT * FROM marcar_email_enviado($1, $2, $3)', [id, version, actor])

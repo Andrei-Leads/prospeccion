@@ -25,6 +25,30 @@ export const TONO_ETAPA: Record<Etapa, string> = {
   no_interesado:  'border-peligro-borde bg-rojo-fondo text-rojo-tinta',
 }
 
+/** Confirmación de los cierres (botones del detalle y arrastre del tablero). */
+export const CONFIRMAR: Partial<Record<Etapa, { titulo: string; texto: string; accion: string; peligro: boolean }>> = {
+  no_interesado: {
+    titulo: '¿Cerrar como «No interesado»?',
+    texto:
+      'Es definitivo. El ticket se cierra para siempre, el lead pasa a «no llamar» y nunca se le podrá abrir otro ticket ni escribir otro email.',
+    accion: 'Cerrar como no interesado',
+    peligro: true,
+  },
+  descartado: {
+    titulo: '¿Descartar este ticket?',
+    texto:
+      'Es definitivo. El ticket se cierra para siempre, el lead pasa a «no llamar» y nunca se le podrá abrir otro ticket ni escribir otro email.',
+    accion: 'Descartar para siempre',
+    peligro: true,
+  },
+  cliente: {
+    titulo: '¿Cerrar como cliente?',
+    texto: 'El ticket se cierra y no se puede reabrir. Quedará en «Cerrados».',
+    accion: 'Cerrar como cliente',
+    peligro: false,
+  },
+}
+
 /** «https://www.foo.es/inicio?x» → «foo.es/inicio». */
 export function dominio(url: string | null): string | null {
   if (!url) return null
