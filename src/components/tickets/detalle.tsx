@@ -367,7 +367,7 @@ function Ahora({ t, ahora, refrescar }: { t: Detalle; ahora: string; refrescar: 
           {t.lead.phone && (
             <a
               href={`tel:${t.lead.phone.replace(/\s/g, '')}`}
-              className={`${MONO} inline-flex h-11 items-center justify-center gap-2 self-start rounded-[7px] bg-naranja px-4 text-[15px] font-semibold text-[#131312] no-underline transition-transform active:scale-[.97]`}
+              className={`${MONO} inline-flex h-11 items-center justify-center gap-2 self-start rounded-[7px] bg-naranja px-4 text-[15px] font-semibold text-sobre-color no-underline transition-transform active:scale-[.97]`}
             >
               <PhoneIcon aria-hidden className="size-4" />
               {t.lead.phone}

@@ -50,7 +50,7 @@ export function CabeceraTickets({
               aria-current={activa === p.id ? 'page' : undefined}
               className={cn(
                 'flex h-8 items-center rounded-[6px] px-2.5 text-[13.5px] no-underline',
-                activa === p.id ? 'bg-tinta font-semibold text-[#131312]' : 'text-tenue hover:bg-panel hover:text-tinta',
+                activa === p.id ? 'bg-tinta font-semibold text-sobre-tinta' : 'text-tenue hover:bg-panel hover:text-tinta',
               )}
             >
               {p.texto}

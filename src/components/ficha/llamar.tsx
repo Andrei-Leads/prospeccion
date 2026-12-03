@@ -32,11 +32,11 @@ const MONO = 'font-f-mono'
  *  en el rediseño de Claude Design (22/10/2026). */
 const NUMERO =
   'flex flex-1 cursor-pointer flex-col items-start justify-center gap-0.5 rounded-l-[10px] bg-f-tinta px-[18px] ' +
-  'text-f-panel no-underline hover:bg-white disabled:cursor-wait'
+  'text-f-panel no-underline hover:bg-f-numero-hover disabled:cursor-wait'
 
 const FLECHITA =
-  'flex w-[34px] flex-none cursor-pointer items-center justify-center rounded-r-[10px] border-l border-[#c9c2b8] ' +
-  'bg-[#dcd6cd] text-[12px] text-[#3a3632] hover:bg-[#e6e1d9]'
+  'flex w-[34px] flex-none cursor-pointer items-center justify-center rounded-r-[10px] border-l border-f-flecha-borde ' +
+  'bg-f-flecha text-[12px] text-f-flecha-tinta hover:bg-f-flecha-hover'
 
 export function BotonLlamar({
   telefonoE164,
@@ -104,7 +104,7 @@ export function BotonLlamar({
   const rotulo = actual.enServidor ? '📱 Llamar desde el móvil' : `📞 Llamar · ${actual.etiqueta}`
   const contenido = (
     <>
-      <span className="text-[12px] font-semibold text-[#5c564f]">{marcando ? 'Enviando al móvil…' : rotulo}</span>
+      <span className="text-[12px] font-semibold text-f-rotulo">{marcando ? 'Enviando al móvil…' : rotulo}</span>
       <span className={`${MONO} text-[28px] leading-[1.1] font-semibold tracking-[.01em]`}>{etiqueta}</span>
     </>
   )
@@ -135,7 +135,7 @@ export function BotonLlamar({
       )}
 
       {abierto && !soloEnlace && (
-        <div className="absolute top-full left-0 z-20 mt-2 flex w-[320px] flex-col rounded-[10px] border border-f-linea-2 bg-f-alto-2 p-1.5 shadow-[0_16px_40px_rgba(0,0,0,.5)]">
+        <div className="absolute top-full left-0 z-20 mt-2 flex w-[320px] flex-col rounded-[10px] border border-f-linea-2 bg-f-alto-2 p-1.5 shadow-[0_16px_40px_var(--sombra)]">
           <span className="px-2.5 pt-1.5 pb-1 text-[12px] text-f-tenue">Vía de marcado</span>
           {VIAS.map((v) => (
             <button

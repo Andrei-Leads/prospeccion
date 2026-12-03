@@ -1,17 +1,19 @@
 "use client"
 
 // shadcn/ui `sonner` (estilo base-nova). Copiado a mano: el registro de shadcn
-// no era accesible desde la sesión del 02/12/2026. Tema fijo oscuro: la app no
-// tiene conmutador (ver layout.tsx), así que no usa next-themes.
+// no era accesible desde la sesión del 02/12/2026. Sigue el tema de next-themes
+// (claro u oscuro, ver components/tema).
 
 import * as React from "react"
 import { CircleCheckIcon, InfoIcon, Loader2Icon, OctagonXIcon, TriangleAlertIcon } from "lucide-react"
 import { Toaster as Sonner, type ToasterProps } from "sonner"
+import { useTheme } from "next-themes"
 
 const Toaster = ({ ...props }: ToasterProps) => {
+  const { resolvedTheme } = useTheme()
   return (
     <Sonner
-      theme="dark"
+      theme={resolvedTheme === "light" ? "light" : "dark"}
       className="toaster group"
       icons={{
         success: <CircleCheckIcon className="size-4" />,

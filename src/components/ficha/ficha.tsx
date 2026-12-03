@@ -301,7 +301,7 @@ export function Ficha({
 
   return (
     <main className="flex min-h-screen flex-col items-center bg-f-lienzo p-[22px] font-f-sans text-f-tinta antialiased">
-      <div className="relative grid h-[872px] w-[1280px] flex-none grid-rows-[48px_minmax(0,1fr)] overflow-hidden rounded-[10px] border border-f-linea bg-f-panel shadow-[0_30px_80px_rgba(0,0,0,.5)]">
+      <div className="relative grid h-[872px] w-[1280px] flex-none grid-rows-[48px_minmax(0,1fr)] overflow-hidden rounded-[10px] border border-f-linea bg-f-panel shadow-[0_30px_80px_var(--sombra)]">
         {/* ------------------------------------------------- Barra de cola */}
         <header className="flex items-center gap-3.5 border-b border-f-linea bg-f-barra pr-3.5 pl-3">
           <Link
@@ -316,7 +316,7 @@ export function Ficha({
           </span>
           {puesto.contexto && <span className={`${MONO} truncate text-[13px] text-f-tenue`}>cola: {puesto.contexto}</span>}
           {puesto.seccion === 'con-web' && (
-            <span className="rounded-[4px] border border-[#33475f] bg-[#152131] px-2 py-0.5 text-[12px] text-[#8fb6e0]">🌐 con web</span>
+            <span className="rounded-[4px] border border-azul-borde bg-azul-fondo px-2 py-0.5 text-[12px] text-enlace">🌐 con web</span>
           )}
           <span className="flex-1" />
           {/* Kanban de leads con web: «Nuevo ticket» o la etapa del que ya tiene. */}
@@ -400,7 +400,7 @@ export function Ficha({
             {/* La llamada: lo que hay que tener delante al marcar */}
             <div className="flex flex-none flex-col gap-5 px-7 pt-6 pb-6">
               {ultimo && (
-                <div className="rounded-[10px] border border-f-linea-2 bg-[#211f1c] px-4 pt-3 pb-3.5">
+                <div className="rounded-[10px] border border-f-linea-2 bg-f-tarjeta px-4 pt-3 pb-3.5">
                   <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[13px]">
                     <span className="font-semibold">↩️ Quedaste en</span>
                     <span className={`${MONO} text-f-tinta-3`}>
@@ -596,9 +596,9 @@ export function Ficha({
           <div
             key={aviso.id}
             role="status"
-            className="absolute bottom-5 left-1/2 z-20 flex -translate-x-1/2 animate-in items-center gap-2.5 rounded-[8px] bg-f-tinta px-4 py-2.5 text-[13px] font-semibold text-f-panel shadow-[0_10px_30px_rgba(0,0,0,.4)] fade-in slide-in-from-bottom-1"
+            className="absolute bottom-5 left-1/2 z-20 flex -translate-x-1/2 animate-in items-center gap-2.5 rounded-[8px] bg-f-tinta px-4 py-2.5 text-[13px] font-semibold text-f-panel shadow-[0_10px_30px_var(--sombra)] fade-in slide-in-from-bottom-1"
           >
-            <span className={`size-2 flex-none rounded-full ${aviso.tono === 'rojo' ? 'bg-f-no' : 'bg-[#2f9e5b]'}`} />
+            <span className={`size-2 flex-none rounded-full ${aviso.tono === 'rojo' ? 'bg-f-no' : 'bg-f-si-solido'}`} />
             {aviso.texto}
           </div>
         )}

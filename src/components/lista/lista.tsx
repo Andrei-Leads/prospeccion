@@ -49,7 +49,7 @@ const PUNTO = {
   ambar:   'bg-ambar border-ambar',
   naranja: 'bg-naranja border-naranja',
   rojo:    'bg-rojo border-rojo',
-  gris:    'bg-transparent border-dashed border-[#8d8a83]',
+  gris:    'bg-transparent border-dashed border-gris-borde',
 } as const
 
 const TINTA_ESTADO = {
@@ -57,7 +57,7 @@ const TINTA_ESTADO = {
   ambar:   'text-ambar-tinta',
   naranja: 'text-naranja-tinta',
   rojo:    'text-rojo-tinta',
-  gris:    'text-[#c9c5bd]',
+  gris:    'text-tinta-3',
 } as const
 
 /**
@@ -70,18 +70,18 @@ const TINTA_ESTADO = {
  *    que ninguna etapa caiga en el estilo por defecto sin querer.
  */
 const ETAPA = {
-  nuevo:              'text-apagado bg-[#26251f] border-borde-suave',
-  en_cadencia:        'text-tenue bg-[#26251f] border-borde-suave',
-  contactado:         'text-tinta-2 bg-[#2a2926] border-[#45423c]',
-  interesado:         'text-verde-tinta bg-verde-fondo border-[#2a4230]',
-  web_en_construccion:'text-[#8fb6e0] bg-[#152131] border-[#33475f]',
-  meet_agendado:      'text-[#131312] bg-verde border-verde',
-  meet_realizado:     'text-[#131312] bg-verde border-verde',
-  cliente:            'text-[#131312] bg-tinta border-tinta',
-  upsell_ofrecido:    'text-[#131312] bg-tinta border-tinta',
-  upsell_vendido:     'text-[#131312] bg-tinta border-tinta',
-  descartado:         'text-rojo bg-rojo-fondo border-[#4a2a26]',
-  no_llamar:          'text-rojo bg-rojo-fondo border-[#4a2a26]',
+  nuevo:              'text-apagado bg-sello border-borde-suave',
+  en_cadencia:        'text-tenue bg-sello border-borde-suave',
+  contactado:         'text-tinta-2 bg-panel-3 border-borde-fuerte',
+  interesado:         'text-verde-tinta bg-verde-fondo border-veredicto-verde-borde',
+  web_en_construccion:'text-enlace bg-azul-fondo border-azul-borde',
+  meet_agendado:      'text-sobre-color bg-verde border-verde',
+  meet_realizado:     'text-sobre-color bg-verde border-verde',
+  cliente:            'text-sobre-tinta bg-tinta border-tinta',
+  upsell_ofrecido:    'text-sobre-tinta bg-tinta border-tinta',
+  upsell_vendido:     'text-sobre-tinta bg-tinta border-tinta',
+  descartado:         'text-rojo bg-rojo-fondo border-rojo-borde',
+  no_llamar:          'text-rojo bg-rojo-fondo border-rojo-borde',
 } as const
 
 const etapaClase = (e: string) =>
@@ -141,7 +141,7 @@ function Cabecera({
       }`}
     >
       {etiqueta}
-      <span className={activo ? 'text-verde' : 'text-[#45423c]'}>{flecha}</span>
+      <span className={activo ? 'text-verde' : 'text-borde-fuerte'}>{flecha}</span>
     </Link>
   )
 }
@@ -166,7 +166,7 @@ function BotonOficio({
     <Link
       href={enlaceOficio(seccion, nicho)}
       className={`block w-full rounded-[5px] px-2.5 pt-2 pb-2.5 no-underline ${
-        activo ? 'bg-tinta text-[#131312]' : 'text-[#c9c5bd] hover:bg-[#232220]'
+        activo ? 'bg-tinta text-sobre-tinta' : 'text-tinta-3 hover:bg-fila-hover'
       }`}
     >
       <span className="flex w-full items-baseline gap-2">
@@ -175,17 +175,17 @@ function BotonOficio({
         </span>
         <span
           className={`${MONO} text-[13px] ${
-            activo ? 'text-[#131312]' : fuerte ? 'text-tenue' : 'text-apagado'
+            activo ? 'text-sobre-tinta' : fuerte ? 'text-tenue' : 'text-apagado'
           }`}
         >
           {total}
         </span>
       </span>
-      <span className="mt-[7px] block h-0.5 w-full rounded-sm bg-[#26251f]">
+      <span className="mt-[7px] block h-0.5 w-full rounded-sm bg-sello">
         <span
           style={{ width: `${Math.max(2, Math.round((total / mayor) * 100))}%` }}
           className={`block h-0.5 rounded-sm ${
-            activo ? 'bg-[#131312]' : fuerte ? 'bg-[#4d6b52]' : 'bg-[#3a3833]'
+            activo ? 'bg-sobre-tinta' : fuerte ? 'bg-verde-medio' : 'bg-pista'
           }`}
         />
       </span>
@@ -209,7 +209,7 @@ function BotonesSeccion({ seccion, totales }: { seccion: Seccion; totales: Recor
             href={baseLista(b.s)}
             aria-current={activo ? 'page' : undefined}
             className={`flex flex-col gap-0.5 rounded-[5px] border px-2.5 py-2 no-underline ${
-              activo ? 'border-tinta bg-tinta text-[#131312]' : 'border-borde-suave text-[#c9c5bd] hover:border-[#5c584f]'
+              activo ? 'border-tinta bg-tinta text-sobre-tinta' : 'border-borde-suave text-tinta-3 hover:border-tenue-3'
             }`}
           >
             <span className="flex items-baseline justify-between gap-2">
@@ -303,7 +303,7 @@ function Pantalla({
             </Link>
             <Link
               href={seccion === 'con_web' ? '/webs-mejorables?desde=con-web' : '/webs-mejorables'}
-              className="mr-2 rounded-[4px] border border-[#33475f] bg-[#152131] px-2.5 py-[5px] text-[12.5px] text-[#8fb6e0] no-underline hover:border-[#8fb6e0]"
+              className="mr-2 rounded-[4px] border border-azul-borde bg-azul-fondo px-2.5 py-[5px] text-[12.5px] text-enlace no-underline hover:border-enlace"
             >
               🌐 Webs a mejorar
             </Link>
@@ -312,7 +312,7 @@ function Pantalla({
                 <span
                   key={i}
                   style={{ height: i < toquesHoy ? `${14 + (i % 3) * 4}px` : '10px' }}
-                  className={`w-[7px] rounded-[1.5px] ${i < toquesHoy ? 'bg-verde' : 'bg-[#2f2d29]'}`}
+                  className={`w-[7px] rounded-[1.5px] ${i < toquesHoy ? 'bg-verde' : 'bg-pista-2'}`}
                 />
               ))}
             </div>
@@ -338,7 +338,7 @@ function Pantalla({
 
         <div className="flex min-h-0 flex-1">
           {/* --------------------------------------------- Los oficios */}
-          <nav className="flex w-[272px] min-h-0 flex-none flex-col border-r border-borde-suave bg-[#181816]">
+          <nav className="flex w-[272px] min-h-0 flex-none flex-col border-r border-borde-suave bg-lateral">
             <BotonesSeccion seccion={seccion} totales={totales} />
             <div className="flex flex-none flex-col gap-[3px] px-4 pt-[15px] pb-[11px]">
               <span className={ROTULO}>Oficio de hoy</span>
@@ -360,7 +360,7 @@ function Pantalla({
                       <span className={`${MONO} text-[9.5px] tracking-[.14em] text-fantasma uppercase`}>
                         {g.nombre}
                       </span>
-                      <span className="h-px flex-1 bg-[#26251f]" />
+                      <span className="h-px flex-1 bg-sello" />
                     </div>
                     {g.items.map((o) => (
                       <BotonOficio
@@ -381,7 +381,7 @@ function Pantalla({
                     <span className={`${MONO} text-[9.5px] tracking-[.14em] text-fantasma uppercase`}>
                       Residuales · {tramos.totalResiduales} leads
                     </span>
-                    <span className="h-px flex-1 bg-[#26251f]" />
+                    <span className="h-px flex-1 bg-sello" />
                   </div>
                   <div className="flex flex-wrap gap-[5px] px-1">
                     {tramos.residuales.map((o) => (
@@ -390,8 +390,8 @@ function Pantalla({
                         href={enlaceOficio(seccion, o.nicho)}
                         className={`inline-flex items-baseline gap-1.5 rounded-[3px] border px-[7px] py-[3px] text-[11.5px] no-underline ${
                           o.nicho === nicho
-                            ? 'border-tinta bg-tinta text-[#131312]'
-                            : 'border-borde-suave text-tenue-2 hover:border-[#5c584f]'
+                            ? 'border-tinta bg-tinta text-sobre-tinta'
+                            : 'border-borde-suave text-tenue-2 hover:border-tenue-3'
                         }`}
                       >
                         <span>{o.nicho}</span>
@@ -421,7 +421,7 @@ function Pantalla({
                       {nicho}
                     </h1>
                     {seccion === 'con_web' && (
-                      <span className="rounded-[3px] border border-[#33475f] bg-[#152131] px-2 py-[3px] text-[12px] text-[#8fb6e0]">
+                      <span className="rounded-[3px] border border-azul-borde bg-azul-fondo px-2 py-[3px] text-[12px] text-enlace">
                         🌐 con web
                       </span>
                     )}
@@ -458,7 +458,7 @@ function Pantalla({
                         onClick={() => setSoloEmail((v) => !v)}
                         aria-pressed={soloEmail}
                         className={`rounded-[5px] border px-3 py-2.5 text-[13px] ${
-                          soloEmail ? 'border-tinta bg-tinta font-semibold text-[#131312]' : 'border-input bg-panel text-tenue hover:border-[#615d54]'
+                          soloEmail ? 'border-tinta bg-tinta font-semibold text-sobre-tinta' : 'border-input bg-panel text-tenue hover:border-borde-foco'
                         }`}
                       >
                         ✉ Solo con email
@@ -468,14 +468,14 @@ function Pantalla({
                       value={busqueda}
                       onChange={(e) => setBusqueda(e.target.value)}
                       placeholder="Nombre, teléfono o dueño…"
-                      className="w-[296px] rounded-[5px] border border-input bg-panel px-3 py-2.5 text-[13.5px] text-tinta outline-none focus:border-[#615d54]"
+                      className="w-[296px] rounded-[5px] border border-input bg-panel px-3 py-2.5 text-[13.5px] text-tinta outline-none focus:border-borde-foco"
                     />
                   </div>
                 </div>
 
                 {!agotado && (
                   <div
-                    className={`${MONO} flex flex-none items-center gap-3.5 border-b border-borde-suave bg-[#181816] px-5 py-[7px] text-[9.5px] tracking-[.13em] text-fantasma uppercase`}
+                    className={`${MONO} flex flex-none items-center gap-3.5 border-b border-borde-suave bg-lateral px-5 py-[7px] text-[9.5px] tracking-[.13em] text-fantasma uppercase`}
                   >
                     <span className="min-w-0 flex-1">Negocio</span>
                     {seccion === 'con_web' && <span className={COL.web}>Web</span>}
@@ -516,7 +516,7 @@ function Pantalla({
                           setBusqueda('')
                           setSoloEmail(false)
                         }}
-                        className="mt-1.5 cursor-pointer rounded-[4px] border border-input bg-panel px-3 py-[7px] text-[13px] text-tenue hover:border-[#5c584f]"
+                        className="mt-1.5 cursor-pointer rounded-[4px] border border-input bg-panel px-3 py-[7px] text-[13px] text-tenue hover:border-tenue-3"
                       >
                         Borrar búsqueda
                       </button>
@@ -545,7 +545,7 @@ function Fila({ f, nicho, ordenUrl }: { f: FilaLista; nicho: string; ordenUrl: s
     <Link
       href={url(seccion, nicho, ordenUrl, f.leadKey)}
       className={`relative flex items-center gap-3.5 border-b border-borde-fila py-[11px] pr-5 pl-5 no-underline ${
-        f.urge ? 'bg-[#1e1917]' : 'hover:bg-[#201f1c]'
+        f.urge ? 'bg-fila-urge' : 'hover:bg-fila-hoy'
       }`}
     >
       {f.urge && <span className="absolute inset-y-0 left-0 w-[3px] bg-rojo" />}
@@ -569,7 +569,7 @@ function Fila({ f, nicho, ordenUrl }: { f: FilaLista; nicho: string; ordenUrl: s
       </div>
 
       {seccion === 'con_web' && (
-        <span className={`${COL.web} ${MONO} truncate text-[12.5px] text-[#8fb6e0]`} title={f.web ?? undefined}>
+        <span className={`${COL.web} ${MONO} truncate text-[12.5px] text-enlace`} title={f.web ?? undefined}>
           {f.web ? f.web.replace(/^https?:\/\/(www\.)?/, '').replace(/[?#].*$/, '').replace(/\/$/, '') : '—'}
         </span>
       )}
@@ -607,7 +607,7 @@ function Fila({ f, nicho, ordenUrl }: { f: FilaLista; nicho: string; ordenUrl: s
         {f.nFotos === 0 ? (
           /* El gancho es «te monto la web con TUS fotos». En 1 de cada 3 no se
              puede cumplir, y eso hay que saberlo antes de marcar. */
-          <span className="inline-flex items-center rounded-[3px] border border-[#573c1b] bg-[#241a0f] px-1.5 py-0.5 text-[11.5px] text-naranja-tinta">
+          <span className="inline-flex items-center rounded-[3px] border border-naranja-borde bg-naranja-fondo px-1.5 py-0.5 text-[11.5px] text-naranja-tinta">
             sin fotos propias
           </span>
         ) : (
@@ -618,7 +618,7 @@ function Fila({ f, nicho, ordenUrl }: { f: FilaLista; nicho: string; ordenUrl: s
           </span>
         )}
         {f.respondeResenas && (
-          <span className="inline-flex items-center gap-1 rounded-[3px] border border-[#33475f] bg-[#152131] px-1.5 py-0.5 text-[11.5px] text-[#8fb6e0]">
+          <span className="inline-flex items-center gap-1 rounded-[3px] border border-azul-borde bg-azul-fondo px-1.5 py-0.5 text-[11.5px] text-enlace">
             ✦ responde
           </span>
         )}
@@ -635,8 +635,8 @@ function Fila({ f, nicho, ordenUrl }: { f: FilaLista; nicho: string; ordenUrl: s
               inv.calidadWeb === 'buena'
                 ? 'border-borde-suave text-tenue-2'
                 : inv.calidadWeb === 'mejorable'
-                  ? 'border-[#573c1b] bg-[#241a0f] text-naranja-tinta'
-                  : 'border-[#2a4230] bg-verde-fondo font-semibold text-verde-tinta'
+                  ? 'border-naranja-borde bg-naranja-fondo text-naranja-tinta'
+                  : 'border-veredicto-verde-borde bg-verde-fondo font-semibold text-verde-tinta'
             }`}
           >
             web {inv.calidadWeb}
@@ -644,7 +644,7 @@ function Fila({ f, nicho, ordenUrl }: { f: FilaLista; nicho: string; ordenUrl: s
         )}
         {/* Medición de su web (scripts/metricas_web.py): nota de PageSpeed y email. */}
         {f.metricas?.carga === false && (
-          <span className="inline-flex items-center rounded-[3px] border border-[#2a4230] bg-verde-fondo px-1.5 py-0.5 text-[11.5px] font-semibold text-verde-tinta">
+          <span className="inline-flex items-center rounded-[3px] border border-veredicto-verde-borde bg-verde-fondo px-1.5 py-0.5 text-[11.5px] font-semibold text-verde-tinta">
             no carga
           </span>
         )}
@@ -655,8 +655,8 @@ function Fila({ f, nicho, ordenUrl }: { f: FilaLista; nicho: string; ordenUrl: s
               f.metricas.nota >= 90
                 ? 'border-borde-suave text-tenue-2'
                 : f.metricas.nota >= 50
-                  ? 'border-[#573c1b] bg-[#241a0f] text-naranja-tinta'
-                  : 'border-[#4a2a26] bg-rojo-fondo text-rojo-tinta'
+                  ? 'border-naranja-borde bg-naranja-fondo text-naranja-tinta'
+                  : 'border-rojo-borde bg-rojo-fondo text-rojo-tinta'
             }`}
           >
             PSI {f.metricas.nota}
@@ -668,7 +668,7 @@ function Fila({ f, nicho, ordenUrl }: { f: FilaLista; nicho: string; ordenUrl: s
           </span>
         )}
         {f.webMejorable && (
-          <span className="inline-flex items-center rounded-[3px] border border-[#33475f] bg-[#152131] px-1.5 py-0.5 text-[11.5px] text-[#8fb6e0]">
+          <span className="inline-flex items-center rounded-[3px] border border-azul-borde bg-azul-fondo px-1.5 py-0.5 text-[11.5px] text-enlace">
             🌐 web mejorable
           </span>
         )}
@@ -680,7 +680,7 @@ function Fila({ f, nicho, ordenUrl }: { f: FilaLista; nicho: string; ordenUrl: s
         >
           {f.etapa.replace(/_/g, ' ')}
         </span>
-        <span className={`${MONO} text-[11.5px] ${f.nIntentos > 0 ? 'text-tenue' : 'text-[#5c584f]'}`}>
+        <span className={`${MONO} text-[11.5px] ${f.nIntentos > 0 ? 'text-tenue' : 'text-tenue-3'}`}>
           ·{f.nIntentos}
         </span>
       </div>
@@ -688,18 +688,18 @@ function Fila({ f, nicho, ordenUrl }: { f: FilaLista; nicho: string; ordenUrl: s
       <div className={COL.compromiso}>
         {f.urge ? (
           <span
-            className={`${MONO} rounded-[3px] bg-rojo px-2 py-[3px] text-[11.5px] font-semibold tracking-[.08em] text-[#131312]`}
+            className={`${MONO} rounded-[3px] bg-rojo px-2 py-[3px] text-[11.5px] font-semibold tracking-[.08em] text-sobre-color`}
           >
             HOY
           </span>
         ) : f.compromiso ? (
           <span className={`${MONO} text-[12.5px] text-ambar`}>{f.compromiso}</span>
         ) : (
-          <span className={`${MONO} text-[12.5px] text-[#45423c]`}>—</span>
+          <span className={`${MONO} text-[12.5px] text-borde-fuerte`}>—</span>
         )}
       </div>
 
-      <span className="w-[18px] flex-none text-right text-base text-[#5c584f]">›</span>
+      <span className="w-[18px] flex-none text-right text-base text-tenue-3">›</span>
     </Link>
   )
 }
@@ -769,7 +769,7 @@ function FinDeLista({ nicho, n, tramos }: { nicho: string; n: number; tramos: Tr
         <span className={`${MONO} text-[10px] tracking-[.14em] text-fantasma uppercase`}>
           fin de la lista
         </span>
-        <span className="h-px flex-1 bg-[#26251f]" />
+        <span className="h-px flex-1 bg-sello" />
       </div>
       <span className="max-w-[640px] text-[13.5px] text-pretty text-tenue">
         {n === 1
@@ -809,16 +809,16 @@ function Agotado({
         </span>
 
         {agenda.length > 0 && (
-          <div className="flex flex-col rounded-[5px] border border-borde-suave bg-[#1a1917]">
+          <div className="flex flex-col rounded-[5px] border border-borde-suave bg-caja">
             <div
-              className={`${MONO} border-b border-[#26251f] px-[13px] py-[9px] text-[10px] tracking-[.13em] text-apagado uppercase`}
+              className={`${MONO} border-b border-sello px-[13px] py-[9px] text-[10px] tracking-[.13em] text-apagado uppercase`}
             >
               Vuelven a la cola
             </div>
             {agenda.map((a) => (
               <div
                 key={`${a.fecha}-${a.nombre}`}
-                className="flex items-center gap-3 border-b border-[#232220] px-[13px] py-[9px] last:border-b-0"
+                className="flex items-center gap-3 border-b border-fila-hover px-[13px] py-[9px] last:border-b-0"
               >
                 <span className={`${MONO} w-16 flex-none text-[12.5px] text-ambar`}>{a.fecha}</span>
                 <span className="flex-1 text-[13.5px] text-tinta">{a.nombre}</span>

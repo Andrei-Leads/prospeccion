@@ -517,7 +517,7 @@ export function Tablero({ tickets, movidos, ahora }: { tickets: FilaTablero[]; m
               exit={{ opacity: 0, scale: 0.98, transition: { duration: 0.12 } }}
               transition={{ type: 'spring', duration: 0.25, bounce: 0.2 }}
             >
-              <div className="flex flex-col gap-1.5 rounded-[6px] border border-borde-fuerte bg-panel-2 px-3 pt-2.5 pb-2.5 shadow-[0_18px_40px_rgba(0,0,0,.55),0_2px_6px_rgba(0,0,0,.4)]">
+              <div className="flex flex-col gap-1.5 rounded-[6px] border border-borde-fuerte bg-panel-2 px-3 pt-2.5 pb-2.5 shadow-[0_18px_40px_var(--sombra),0_2px_6px_var(--sombra)]">
                 <CuerpoTarjeta f={arrastre.fila} ahora={ahora} />
               </div>
             </motion.div>
@@ -534,7 +534,7 @@ export function Tablero({ tickets, movidos, ahora }: { tickets: FilaTablero[]; m
               exit={{ y: 24, opacity: 0, transition: { duration: 0.12 } }}
               transition={{ type: 'spring', duration: 0.3, bounce: 0 }}
             >
-              <div className="flex w-full max-w-[560px] flex-col gap-1.5 rounded-[10px] border border-borde-fuerte bg-barra/95 p-2 shadow-[0_-8px_30px_rgba(0,0,0,.45)] backdrop-blur">
+              <div className="flex w-full max-w-[560px] flex-col gap-1.5 rounded-[10px] border border-borde-fuerte bg-barra/95 p-2 shadow-[0_-8px_30px_var(--sombra)] backdrop-blur">
                 <p className="m-0 px-1 text-[11.5px] text-apagado">Suelta aquí para cerrar el ticket (pide confirmación)</p>
                 <div className="grid grid-cols-3 gap-2">
                   {CIERRES_TABLERO.map((a) => {
@@ -571,7 +571,7 @@ function Insignia({ n }: { n: number }) {
   return (
     <span
       aria-label={`${n} sin ver`}
-      className={`${MONO} inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-naranja px-1 text-[11px] font-semibold text-[#131312]`}
+      className={`${MONO} inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-naranja px-1 text-[11px] font-semibold text-sobre-color`}
     >
       {n}
     </span>
@@ -741,7 +741,7 @@ function CuerpoTarjeta({ f, ahora }: { f: FilaVista; ahora: string }) {
           {f.lead.title ?? f.leadKey}
         </span>
         {nuevoAviso && (
-          <span className="mt-px flex-none rounded-[3px] bg-naranja px-1.5 py-px text-[10.5px] font-semibold text-[#131312]">
+          <span className="mt-px flex-none rounded-[3px] bg-naranja px-1.5 py-px text-[10.5px] font-semibold text-sobre-color">
             Nuevo
           </span>
         )}

@@ -4,6 +4,13 @@
 
 ## 3/12/2026
 
+- **Cambio — tema claro con conmutador** (petición de Ysst: «la app de prospección en claro, con un botón»):
+  - **Decisión de Ysst:** sigue el tema del dispositivo (claro de día, oscuro si el sistema lo está) y un botón sol/luna junto a «Salir» (abajo a la derecha, en todas las páginas, también en el login) lo sobrescribe; se recuerda en ese navegador (`localStorage`, clave `tema`). Si al pulsar se vuelve al tema del dispositivo, queda otra vez en automático.
+  - `next-themes` (ya estaba en `package.json`; sin dependencias nuevas) pone `.light` o `.dark` en `<html>` antes de pintar, sin parpadeo. Componentes en `src/components/tema/`.
+  - `globals.css`: la paleta pasa de `@theme inline` a `@theme` (las clases usan `var(--color-…)` y el tema cambia en tiempo de ejecución). Oscuro = los mismos valores de siempre; claro = bloque `.light` en papel cálido con el mismo significado (verde = adelante, ámbar/naranja = mira antes, rojo = no llames). Sombras con `var(--sombra)`.
+  - Los ~120 hexadecimales sueltos de los componentes (sobre todo la lista) pasan a tokens con nombre (`sobre-tinta`, `sobre-color`, `tinta-3`, `tenue-3`, `lateral`, `f-hoja`…), con el mismo valor en oscuro. **Regla:** ningún color escrito a mano en un componente; todo color nuevo va en los dos bloques de `globals.css`.
+  - Probado en local contra una base Postgres 16 con datos inventados: lista, ficha, tablero, ticket, webs mejorables y con web, en claro y oscuro (escritorio y 390 px); el botón cambia, se recuerda al recargar y vuelve a «sistema».
+
 - **Cambio — arrastrar tarjetas en el tablero** (petición de Ysst: mover a mano un ticket entre columnas, p. ej. de «Analizando» a «Web construida»):
   - Migración `supabase/migrations/20261203000000_tickets_mover_libre.sql` (solo añade): `mover_ticket_libre` y `tarea_encaja`. No toca tablas ni funciones de 0002. **Aplicada en Supabase el 3/12/2026** (OK de Ysst, 06:50 h, por el conector); comprobado: funciones con `search_path` fijo, sin permisos para `anon`/`authenticated`, y un movimiento de prueba en una transacción deshecha. Pruebas en `supabase/tests/tickets_mover_libre.sql` (Postgres 16 local, pasan junto a las de 0002).
   - Reglas: de cualquier columna abierta a cualquier otra; los cierres («Cliente», «No interesado», «Descartado») piden confirmación; un cerrado nunca se reabre; lead en «no llamar» solo se cierra; misma versión que vio la pantalla e historial en `ticket_eventos` (nota «Movido a mano en el tablero.» si no hay otra).
