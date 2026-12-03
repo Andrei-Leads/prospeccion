@@ -91,7 +91,7 @@ export function BotonTicket({
       disabled={creando}
       title="Crea el ticket y copia el comando para Claude Code"
       className={cn(
-        'inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-[7px] border border-tinta bg-tinta px-3 text-[13px] font-semibold text-[#131312] transition-[transform,opacity] active:scale-[.97] disabled:cursor-wait disabled:opacity-60',
+        'inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-[7px] border border-tinta bg-tinta px-3 text-[13px] font-semibold text-sobre-tinta transition-[transform,opacity] active:scale-[.97] disabled:cursor-wait disabled:opacity-60',
         className,
       )}
     >

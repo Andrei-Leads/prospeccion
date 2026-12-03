@@ -12,15 +12,15 @@ import { comandoAnalizar, type Etapa, type TipoTarea } from '@/lib/tickets'
 /** Color de cada etapa: neutro mientras espera, azul cuando trabaja Claude,
  *  ámbar cuando toca a Ysst, verde al acercarse al sí, rojo al cerrar. */
 export const TONO_ETAPA: Record<Etapa, string> = {
-  nuevo:          'border-borde-suave bg-[#26251f] text-tenue',
+  nuevo:          'border-borde-suave bg-sello text-tenue',
   analizando:     'border-azul-borde bg-azul-fondo text-enlace',
   web_analizada:  'border-ambar-halo bg-ambar-fondo text-ambar-tinta',
-  email_enviado:  'border-borde-suave bg-[#26251f] text-tinta-2',
+  email_enviado:  'border-borde-suave bg-sello text-tinta-2',
   llamar:         'border-naranja-halo bg-naranja-fondo text-naranja-tinta',
   interesado:     'border-veredicto-verde-borde bg-verde-fondo text-verde-tinta',
   web_construida: 'border-azul-borde bg-azul-fondo text-enlace',
   web_ensenada:   'border-veredicto-verde-borde bg-verde-fondo text-verde-tinta',
-  cliente:        'border-tinta bg-tinta text-[#131312]',
+  cliente:        'border-tinta bg-tinta text-sobre-tinta',
   descartado:     'border-peligro-borde bg-rojo-fondo text-rojo-tinta',
   no_interesado:  'border-peligro-borde bg-rojo-fondo text-rojo-tinta',
 }

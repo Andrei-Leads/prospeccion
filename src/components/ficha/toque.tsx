@@ -64,8 +64,8 @@ function aspecto(r: Resultado, elegido: string | null, pendiente: string | null)
   const irreversible = PELIGROSOS.has(r.codigo)
   if (pendiente === r.codigo) {
     return {
-      boton: 'border-solid border-f-no bg-f-no text-[#1a0d0a]',
-      tecla: 'bg-black/20 text-[#1a0d0a]',
+      boton: 'border-solid border-f-no bg-f-no text-f-sobre-no',
+      tecla: 'bg-black/20 text-f-sobre-no',
       texto: r.tecla ? `¿Seguro? Pulsa ${r.tecla}` : '¿Seguro? Pulsa otra vez',
     }
   }
@@ -384,7 +384,7 @@ export function PanelToque({
             value={fecha}
             min={hoy}
             onChange={(e) => setFecha(e.target.value)}
-            className={`${MONO} h-10 min-w-0 flex-1 rounded-[8px] border border-f-linea bg-f-campo px-2.5 text-[13px] text-f-tinta [color-scheme:dark] outline-none focus:border-f-tenue`}
+            className={`${MONO} h-10 min-w-0 flex-1 rounded-[8px] border border-f-linea bg-f-campo px-2.5 text-[13px] text-f-tinta outline-none focus:border-f-tenue`}
           />
           <button
             type="button"
@@ -401,7 +401,7 @@ export function PanelToque({
               onClick={() => guardar(true)}
               disabled={!elegido || guardando}
               title="Guarda el toque y salta al siguiente de la cola (⌘/Ctrl + Intro)"
-              className="h-10 flex-none cursor-pointer rounded-[8px] border border-f-tinta bg-f-tinta px-4 text-[14px] font-semibold text-f-panel hover:bg-white disabled:cursor-not-allowed disabled:opacity-40"
+              className="h-10 flex-none cursor-pointer rounded-[8px] border border-f-tinta bg-f-tinta px-4 text-[14px] font-semibold text-f-panel hover:bg-f-numero-hover disabled:cursor-not-allowed disabled:opacity-40"
             >
               {guardando ? '…' : 'Guardar y →'}
             </button>
@@ -461,7 +461,7 @@ export function PanelToque({
           role="dialog"
           aria-label="Otros resultados"
           style={{ top: topeOtros }}
-          className="absolute inset-x-0 bottom-0 z-10 flex min-h-0 flex-col border-t border-f-linea-2 bg-[#1f1d1b] shadow-[0_-20px_40px_rgba(0,0,0,.45)]"
+          className="absolute inset-x-0 bottom-0 z-10 flex min-h-0 flex-col border-t border-f-linea-2 bg-f-hoja shadow-[0_-20px_40px_var(--sombra)]"
         >
           <div className="flex flex-none items-center gap-2.5 px-5 pt-3.5 pb-1">
             <span className="text-[15px] font-semibold">Otros resultados</span>

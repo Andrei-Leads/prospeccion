@@ -48,11 +48,15 @@
   --radius-2xl: calc(var(--radius) * 1.8);
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
+}
 
-  /* --- Paleta del diseño (Claude Design, "Ficha de negocio dark") ------------
-     La aplicación es SOLO oscura: no hay conmutador de tema. Los mismos valores
-     se declaran en :root y en .dark para que dé igual cuál esté aplicada.
-     Los hexadecimales salen tal cual del artboard; no se han "mejorado". */
+/* --- Paleta del diseño (Claude Design, "Ficha de negocio dark") --------------
+   Tema oscuro: los valores de @theme (salen tal cual del artboard). Tema claro:
+   el bloque `.light` de más abajo los sobrescribe con el mismo significado.
+   Va en un @theme normal (no `inline`) para que las clases usen
+   `var(--color-…)` y el cambio de tema funcione en tiempo de ejecución.
+   Regla: ningún color escrito a mano en los componentes; todo sale de aquí. */
+@theme {
   --color-lienzo: #0b0b0a;
   --color-panel: #1c1b19;
   --color-panel-2: #1f1e1c;
@@ -155,9 +159,41 @@
   --color-f-no-linea: #6a3328;
   --color-f-neutro: #a39b91;
   --color-f-enlace: #92b4ec;
+
+  /* --- Tokens añadidos con el tema claro (3/12/2026) ----------------------
+     Antes eran hexadecimales sueltos en los componentes; mismos valores. */
+  --color-tinta-3: #c9c5bd;
+  --color-tenue-3: #5c584f;
+  --color-fila-hover: #232220;
+  --color-fila-urge: #1e1917;
+  --color-borde-foco: #615d54;
+  --color-gris-borde: #8d8a83;
+  --color-lateral: #181816;
+  --color-panel-3: #2a2926;
+  --color-caja: #1a1917;
+  --color-pista: #3a3833;
+  --color-pista-2: #2f2d29;
+  --color-verde-medio: #4d6b52;
+  --color-rojo-borde: #4a2a26;
+  --color-naranja-borde: #573c1b;
+  /* Texto sobre `bg-tinta` (se invierte con el tema) y sobre un color pleno del
+     semáforo (oscuro en los dos temas). */
+  --color-sobre-tinta: #131312;
+  --color-sobre-color: #131312;
+  --color-f-hoja: #1f1d1b;
+  --color-f-tarjeta: #211f1c;
+  --color-f-si-solido: #2f9e5b;
+  --color-f-sobre-no: #1a0d0a;
+  --color-f-flecha: #dcd6cd;
+  --color-f-flecha-borde: #c9c2b8;
+  --color-f-flecha-tinta: #3a3632;
+  --color-f-flecha-hover: #e6e1d9;
+  --color-f-numero-hover: #ffffff;
+  --color-f-rotulo: #5c564f;
 }
 
 :root {
+  color-scheme: dark;
   --background: #0b0b0a;
   --foreground: #ece9e3;
   --card: #131312;
@@ -177,6 +213,7 @@
   --input: #3b3934;
   --ring: #615d54;
   --radius: 0.3rem;
+  --sombra: rgba(0, 0, 0, 0.5);
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
@@ -225,6 +262,155 @@
   --sidebar-accent-foreground: oklch(0.985 0 0);
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.556 0 0);
+}
+
+/* --- Tema claro (3/12/2026) ---------------------------------------------------
+   next-themes pone `.light` o `.dark` en <html> según el sistema o el botón.
+   Papel cálido con la misma lógica que el oscuro: más contraste = más énfasis;
+   verde = adelante, ámbar/naranja = mira antes, rojo = no llames. */
+.light {
+  color-scheme: light;
+  --sombra: rgba(40, 30, 20, 0.14);
+
+  --background: #efece6;
+  --foreground: #1c1a17;
+  --card: #fbfaf7;
+  --card-foreground: #1c1a17;
+  --popover: #ffffff;
+  --popover-foreground: #1c1a17;
+  --primary: #1c1a17;
+  --primary-foreground: #fbfaf7;
+  --secondary: #f1eee8;
+  --secondary-foreground: #1c1a17;
+  --muted: #f1eee8;
+  --muted-foreground: #6e685f;
+  --accent: #ebe7df;
+  --accent-foreground: #1c1a17;
+  --destructive: #c4473a;
+  --border: #ddd8ce;
+  --input: #cfc9be;
+  --ring: #a8a194;
+
+  --color-lienzo: #efece6;
+  --color-panel: #fbfaf7;
+  --color-panel-2: #f6f4ef;
+  --color-barra: #f7f5f1;
+  --color-fila: #fbfaf7;
+  --color-fila-hoy: #f3f0ea;
+  --color-borde-suave: #e2ddd4;
+  --color-borde-fila: #e9e5dd;
+  --color-borde-fuerte: #c9c3b8;
+  --color-tinta: #1c1a17;
+  --color-tinta-2: #34312c;
+  --color-tenue: #5e5850;
+  --color-tenue-2: #6a645b;
+  --color-apagado: #756e64;
+  --color-fantasma: #8f887e;
+  --color-enlace: #2b5d99;
+  --color-estrella: #b07d10;
+
+  --color-verde: #2f9e5b;
+  --color-verde-fondo: #e3f2e6;
+  --color-verde-halo: #c4e3cc;
+  --color-verde-tinta: #1f6b3a;
+  --color-verde-sub: #4c7a5a;
+  --color-ambar: #c08a12;
+  --color-ambar-fondo: #faf0d6;
+  --color-ambar-halo: #efd99a;
+  --color-ambar-tinta: #7d5a06;
+  --color-ambar-sub: #8a7140;
+  --color-naranja: #d07423;
+  --color-naranja-fondo: #fbeadb;
+  --color-naranja-halo: #f0cba6;
+  --color-naranja-tinta: #94500f;
+  --color-naranja-sub: #8f6a48;
+  --color-rojo: #d55a46;
+  --color-rojo-fondo: #fbe5e1;
+  --color-rojo-halo: #f0c3bb;
+  --color-rojo-tinta: #9e3326;
+  --color-rojo-sub: #94635b;
+  --color-gris: #8a847b;
+  --color-gris-fondo: #f0ede7;
+  --color-gris-halo: #ddd8cf;
+  --color-gris-tinta: #3b3832;
+  --color-gris-sub: #6e695f;
+
+  --color-nicho-borde: #c7d6c0;
+  --color-nicho-fondo: #edf3e9;
+  --color-nicho-tinta: #3f5a34;
+  --color-nicho-sello: #dce8d5;
+  --color-nicho-sello-tinta: #4a6a3e;
+  --color-azul-borde: #bccde3;
+  --color-azul-fondo: #e8eff8;
+  --color-azul-cita: #eef3f9;
+  --color-veredicto-verde-borde: #b9dcc2;
+  --color-veredicto-rojo-borde: #ecbdb4;
+  --color-aviso-borde: #e3c189;
+  --color-aviso-fondo: #fbf1e0;
+  --color-aviso-tinta: #94500f;
+  --color-aviso-sub: #8f6a48;
+  --color-peligro-borde: #e8b4aa;
+  --color-peligro-sello: #f8e2de;
+  --color-abierto-chip-fondo: #e6f2e8;
+  --color-abierto-chip-borde: #bfdcc6;
+  --color-abierto-chip-tinta: #2c6b40;
+  --color-cerrado-chip-fondo: #f9e6e3;
+  --color-cerrado-chip-borde: #ebc2bb;
+  --color-cerrado-chip-tinta: #9a3d31;
+  --color-sello: #ebe7df;
+
+  --color-f-lienzo: #eeebe5;
+  --color-f-barra: #f6f4f0;
+  --color-f-campo: #ffffff;
+  --color-f-panel: #faf9f6;
+  --color-f-llamada: #f3f1ec;
+  --color-f-alto: #efebe5;
+  --color-f-alto-2: #e8e4dc;
+  --color-f-alto-3: #dfdad1;
+  --color-f-linea: #e0dbd2;
+  --color-f-linea-2: #cfc9be;
+  --color-f-tinta: #1d1b18;
+  --color-f-tinta-2: #4a443c;
+  --color-f-tinta-3: #5f584f;
+  --color-f-tenue: #746c62;
+  --color-f-si: #23874a;
+  --color-f-si-fondo: #e4f3e8;
+  --color-f-si-linea: #b5dcc0;
+  --color-f-ojo: #a8740a;
+  --color-f-ojo-fondo: #fbf1d9;
+  --color-f-ojo-linea: #ecd394;
+  --color-f-no: #c94a38;
+  --color-f-no-fondo: #fbe6e2;
+  --color-f-no-linea: #ecb9ae;
+  --color-f-neutro: #857d73;
+  --color-f-enlace: #2c5ea8;
+
+  --color-tinta-3: #4a463f;
+  --color-tenue-3: #a39c91;
+  --color-fila-hover: #efebe4;
+  --color-fila-urge: #fbf0ec;
+  --color-borde-foco: #a8a194;
+  --color-gris-borde: #9c968c;
+  --color-lateral: #f5f3ee;
+  --color-panel-3: #ebe7df;
+  --color-caja: #f7f5f0;
+  --color-pista: #d6d1c7;
+  --color-pista-2: #ddd8ce;
+  --color-verde-medio: #8fbf9c;
+  --color-rojo-borde: #ecc4bc;
+  --color-naranja-borde: #ebcaa0;
+  --color-sobre-tinta: #fbfaf7;
+  --color-sobre-color: #131312;
+  --color-f-hoja: #ffffff;
+  --color-f-tarjeta: #f3f0ea;
+  --color-f-si-solido: #2f9e5b;
+  --color-f-sobre-no: #ffffff;
+  --color-f-flecha: #2c2a26;
+  --color-f-flecha-borde: #45413b;
+  --color-f-flecha-tinta: #d8d2c8;
+  --color-f-flecha-hover: #36332e;
+  --color-f-numero-hover: #000000;
+  --color-f-rotulo: #b9b2a7;
 }
 
 @layer base {

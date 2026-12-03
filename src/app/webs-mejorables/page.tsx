@@ -77,12 +77,12 @@ export default async function WebsMejorables({
                       ? `?nicho=${encodeURIComponent(d.nicho)}`
                       : ''
                 }`}
-                className="flex items-center gap-4 border-b border-borde-fila px-5 py-3 no-underline hover:bg-[#201f1c]"
+                className="flex items-center gap-4 border-b border-borde-fila px-5 py-3 no-underline hover:bg-fila-hoy"
               >
                 <div className="flex min-w-0 flex-1 flex-col gap-[3px]">
                   <span className="truncate text-[15px] font-semibold text-tinta">{d?.title ?? leadKey}</span>
                   <span className="truncate text-[13px] text-tinta-2">
-                    <span className="text-[#8fb6e0]">{MOTIVOS[marca.motivo]}</span>
+                    <span className="text-enlace">{MOTIVOS[marca.motivo]}</span>
                     {marca.nota && <span className="text-tenue"> · {marca.nota}</span>}
                   </span>
                 </div>

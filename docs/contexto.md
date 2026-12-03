@@ -16,6 +16,7 @@
 - **Datos clave:** las llamadas se guardan en `public.interacciones`; la marca «web mejorable», en `public.webs_mejorables`.
 - **Esquema:** solo con migraciones versionadas en `supabase/migrations/`, y con el OK de Ysst.
 - **Sesiones en la nube:** no pueden conectar por TCP a Postgres (solo HTTPS). Desde la nube se escribe código; las pruebas con datos se hacen en el PC de Ysst o en Vercel. El conector de Supabase de claude.ai (`execute_sql`, `apply_migration`, `list_tables`) sí funciona.
+- **Tema:** claro u oscuro según el dispositivo, con botón sol/luna junto a «Salir» (3/12/2026). Colores solo como tokens de `src/app/globals.css` (bloque oscuro en `@theme` y claro en `.light`); nada de hexadecimales en los componentes.
 - **Contraseña de la base cambiada el 2/12/2026:** hay que actualizarla en `.env.local` del PC y en Bitwarden.
 
 ## Incidente con un lead y regla de demos (2/12/2026)

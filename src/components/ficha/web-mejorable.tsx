@@ -19,7 +19,7 @@ import type { Tono } from './toque'
 const MONO = 'font-f-mono'
 const CAMPO =
   'h-10 w-full rounded-[8px] border border-f-linea bg-f-campo px-3 text-[14px] text-f-tinta outline-none placeholder:text-f-tenue focus:border-f-tenue'
-const AZUL = 'border-[#33475f] bg-[#152131] text-[#8fb6e0]'
+const AZUL = 'border-azul-borde bg-azul-fondo text-enlace'
 
 export function BotonWebMejorable({ marca, onAbrir }: { marca: WebMejorable | null; onAbrir: () => void }) {
   return (
@@ -28,7 +28,7 @@ export function BotonWebMejorable({ marca, onAbrir }: { marca: WebMejorable | nu
       onClick={onAbrir}
       title="Tiene web, pero rota, anticuada o mala. No cuenta como toque."
       className={`col-span-2 flex h-10 cursor-pointer items-center justify-center gap-2 rounded-[8px] border px-3 text-[14px] font-semibold transition-[filter] hover:brightness-125 ${
-        marca ? 'border-solid border-[#8fb6e0] bg-[#152131] text-[#8fb6e0]' : 'border-dashed border-[#33475f] bg-transparent text-[#8fb6e0]'
+        marca ? 'border-solid border-enlace bg-azul-fondo text-enlace' : 'border-dashed border-azul-borde bg-transparent text-enlace'
       }`}
     >
       <span className="truncate">
@@ -97,10 +97,10 @@ export function CajonWebMejorable({
       role="dialog"
       aria-label="Web mejorable"
       style={{ top: tope }}
-      className="absolute inset-x-0 bottom-0 z-10 flex min-h-0 flex-col border-t border-f-linea-2 bg-[#1f1d1b] shadow-[0_-20px_40px_rgba(0,0,0,.45)]"
+      className="absolute inset-x-0 bottom-0 z-10 flex min-h-0 flex-col border-t border-f-linea-2 bg-f-hoja shadow-[0_-20px_40px_var(--sombra)]"
     >
       <div className="flex flex-none items-center gap-2.5 px-5 pt-3.5 pb-1">
-        <span className="text-[15px] font-semibold text-[#8fb6e0]">🌐 Web mejorable</span>
+        <span className="text-[15px] font-semibold text-enlace">🌐 Web mejorable</span>
         <span className="flex-1" />
         <span className={`${MONO} rounded-[4px] border border-f-linea-2 px-[5px] py-px text-[11px] text-f-tenue`}>Esc</span>
         <button
@@ -129,7 +129,7 @@ export function CajonWebMejorable({
                 type="button"
                 onClick={() => setMotivo(m)}
                 className={`flex h-[42px] cursor-pointer items-center rounded-[8px] border px-3 text-left text-[14px] font-semibold ${
-                  motivo === m ? 'border-[#8fb6e0] bg-[#8fb6e0] text-f-panel' : `border-solid ${AZUL} hover:brightness-125`
+                  motivo === m ? 'border-enlace bg-enlace text-f-panel' : `border-solid ${AZUL} hover:brightness-125`
                 }`}
               >
                 <span className="truncate">{motivo === m ? `✓ ${MOTIVOS[m]}` : MOTIVOS[m]}</span>
@@ -158,7 +158,7 @@ export function CajonWebMejorable({
             type="button"
             onClick={() => enviar('POST')}
             disabled={enviando}
-            className="h-10 flex-1 cursor-pointer rounded-[8px] border border-[#8fb6e0] bg-[#8fb6e0] px-4 text-[14px] font-semibold text-f-panel hover:brightness-110 disabled:cursor-wait disabled:opacity-60"
+            className="h-10 flex-1 cursor-pointer rounded-[8px] border border-enlace bg-enlace px-4 text-[14px] font-semibold text-f-panel hover:brightness-110 disabled:cursor-wait disabled:opacity-60"
           >
             {enviando ? 'Guardando…' : marca ? 'Guardar cambios' : 'Marcar'}
           </button>

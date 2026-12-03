@@ -54,7 +54,7 @@ export default async function PaginaCerrados({ searchParams }: { searchParams: P
                 scroll={false}
                 className={cn(
                   'flex h-8 flex-none items-center gap-1.5 rounded-full border px-3 text-[13px] whitespace-nowrap no-underline',
-                  activa ? 'border-tinta bg-tinta font-semibold text-[#131312]' : 'border-borde-fuerte text-tenue hover:text-tinta',
+                  activa ? 'border-tinta bg-tinta font-semibold text-sobre-tinta' : 'border-borde-fuerte text-tenue hover:text-tinta',
                 )}
               >
                 {o.texto}
