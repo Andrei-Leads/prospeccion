@@ -4,6 +4,13 @@
 
 ## 3/12/2026
 
+- **Cambio — `/analizar-web` v2** (lluvia de ideas con Ysst sobre qué analizar en una web existente; OK de Ysst para escribirla, axe-core incluido):
+  - De 4 a **6 subagentes**: A negocio + ficha de Google (categorías, fotos, respuestas a reseñas, publicaciones), B técnica (+ PageSpeed/CrUX, cabeceras, CMS, si mide con GA4/píxel, cookies y terceros **medidos** antes de aceptar, dominio por RDAP, SPF/DMARC por DNS sobre HTTPS), C diseño y conversión (+ test de 5 segundos, vista previa al compartir por WhatsApp, accesibilidad con axe-core), D imágenes (+ peso, formato, tamaño servido), **E competencia local** y **F presencia fuera de la web** (directorios, redes, Wayback).
+  - **Decisión:** la competencia sale de **nuestra base** (`leads` del mismo nicho a ≤ 15 km, por reseñas), no de Google Maps en vivo (bloqueos o API de pago).
+  - Cada hallazgo lleva `para` (`dueño`/`técnico`), `gravedad` y `evidencia`. Brief y email solo con los de «dueño»; todo va en `datos.hallazgos` del brief para `/informe-completo`. Sin cambios en la base.
+  - Sin conectores nuevos ni paquetes instalados: Playwright de la nube, `curl`, `openssl`, `jq`; axe-core se descarga fijado (4.10.2) a la carpeta temporal. Solo comprobaciones pasivas (nada de escáneres de vulnerabilidades; ≤ 30 páginas por web).
+  - **Falta (Ysst):** clave gratuita de PageSpeed Insights como secreto `PAGESPEED_API_KEY` del entorno (sin clave, la API da 429). Probado en la nube: script de Playwright + axe y consulta de competencia; `web.archive.org/cdx` corta la conexión, se usa `archive.org/wayback/available`.
+
 - **Cambio — tema claro con conmutador** (petición de Ysst: «la app de prospección en claro, con un botón»):
   - **Decisión de Ysst:** sigue el tema del dispositivo (claro de día, oscuro si el sistema lo está) y un botón sol/luna junto a «Salir» (abajo a la derecha, en todas las páginas, también en el login) lo sobrescribe; se recuerda en ese navegador (`localStorage`, clave `tema`). Si al pulsar se vuelve al tema del dispositivo, queda otra vez en automático.
   - `next-themes` (ya estaba en `package.json`; sin dependencias nuevas) pone `.light` o `.dark` en `<html>` antes de pintar, sin parpadeo. Componentes en `src/components/tema/`.
