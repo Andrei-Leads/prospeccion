@@ -28,6 +28,23 @@ export default async function PaginaNegocio({
   const [{ leadKey }, { nicho, orden, seccion }] = await Promise.all([params, searchParams])
   const clave = decodeURIComponent(leadKey)
 
+  // La ficha y lo que no depende de ella salen a la vez (3/12/2026): antes la
+  // ficha iba sola delante y se pagaba un viaje más a la base en cada apertura.
+  const deLaCola = Promise.all([
+    getHistorico(clave),
+    // `?seccion=con-web`: las flechas recorren la lista de leads con web.
+    puestoEnCola(clave, nicho ?? null, leerOrden(orden), leerSeccion(seccion)),
+    getInvestigacion(clave),
+    getWebMejorable(clave),
+    getMetricas(clave),
+  ])
+  // Si el lead no existe, el resto no se espera (y sus fallos no importan).
+  deLaCola.catch(() => {})
+  // El ticket también arranca ya; solo se usa si el lead tiene web (abajo).
+  const ticketPedido = situacionTicketDeLead(clave).catch((e: unknown) => {
+    console.error('[negocio] ticket del lead:', e)
+    return null
+  })
   const negocio = await getNegocio(clave)
   if (!negocio) notFound()
 
@@ -37,23 +54,13 @@ export default async function PaginaNegocio({
   // del tablero.
   const sinTicket = { ticket: null, puedeCrear: false, noLlamar: negocio.noLlamar }
   const conWeb = negocio.tieneWeb && Boolean(negocio.web?.trim())
-  const ticketDelLead = conWeb
-    ? situacionTicketDeLead(clave).catch((e: unknown) => {
-        console.error('[negocio] ticket del lead:', e)
-        return sinTicket
-      })
-    : Promise.resolve(sinTicket)
+  const ticketDelLead = conWeb ? ticketPedido.then((t) => t ?? sinTicket) : Promise.resolve(sinTicket)
 
   // `?nicho=` acota la cola al oficio que se está trabajando hoy y `?orden=`
   // la reordena igual que la lista, para que «el siguiente» sea siempre la
   // fila de debajo de la que acabas de pinchar.
-  const [historico, puesto, investigacion, webMejorable, metricas, ticket] = await Promise.all([
-    getHistorico(clave),
-    // `?seccion=con-web`: las flechas recorren la lista de leads con web.
-    puestoEnCola(clave, nicho ?? null, leerOrden(orden), leerSeccion(seccion)),
-    getInvestigacion(clave),
-    getWebMejorable(clave),
-    getMetricas(clave),
+  const [[historico, puesto, investigacion, webMejorable, metricas], ticket] = await Promise.all([
+    deLaCola,
     ticketDelLead,
   ])
 

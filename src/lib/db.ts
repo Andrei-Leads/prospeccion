@@ -64,8 +64,12 @@ export const pool =
           ssl: { ca: SUPABASE_CA, rejectUnauthorized: true },
           // En Vercel cada instancia es efímera: pocas conexiones y que se
           // suelten pronto. El pooler de Supabase hace el resto.
-          max: 3,
-          idleTimeoutMillis: 10_000,
+          // (3/12/2026) 6 en vez de 3: la ficha lanza 7 consultas a la vez y
+          // con 3 iban en tres tandas. Y 5 min en vez de 10 s: cada conexión
+          // nueva paga TCP + TLS + SCRAM (3–4 viajes a la base); con 10 s casi
+          // nunca quedaba una abierta entre dos aperturas de ficha.
+          max: 6,
+          idleTimeoutMillis: 300_000,
         }
       : {
           host: process.env.PGHOST ?? 'localhost',
