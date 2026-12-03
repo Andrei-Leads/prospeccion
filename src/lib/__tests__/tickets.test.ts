@@ -10,6 +10,9 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   CIERRES_TABLERO,
+  componerEmailMd,
+  partesEmail,
+  validarEdicionEmail,
   COLUMNAS,
   destinosLibres,
   esCierreTablero,
@@ -157,4 +160,27 @@ test('tareaEncaja: espejo de public.tarea_encaja', () => {
   }
   assert.ok(!tareaEncaja('informe_completo', 'email_enviado'))
   assert.ok(!tareaEncaja('construir', 'llamar'))
+})
+
+// ───────────────────────── Email editado por Ysst ─────────────────────────
+
+test('partesEmail y componerEmailMd: ida y vuelta con el formato de la skill', () => {
+  const md = componerEmailMd('  Tu web en el móvil ', 'Hola, Juan:\n\nUna idea.\n')
+  assert.equal(md, '**Asunto:** Tu web en el móvil\n\nHola, Juan:\n\nUna idea.\n')
+  assert.deepEqual(partesEmail({ contenidoMd: md, datos: null }), { asunto: 'Tu web en el móvil', cuerpo: 'Hola, Juan:\n\nUna idea.' })
+  // `datos.asunto` manda sobre la línea del Markdown.
+  assert.equal(partesEmail({ contenidoMd: md, datos: { asunto: 'Otro' } }).asunto, 'Otro')
+})
+
+test('validarEdicionEmail: limpia, rechaza vacíos, sin cambios y asunto en varias líneas', () => {
+  const anterior = { asunto: 'Hola', cuerpo: 'Texto' }
+  const ok = validarEdicionEmail({ asunto: ' Hola ', cuerpo: 'Texto nuevo\r\n', nota: '  ', base: 2 }, anterior)
+  assert.deepEqual(ok, { ok: true, edicion: { asunto: 'Hola', cuerpo: 'Texto nuevo', nota: null, base: 2 } })
+  const conNota = validarEdicionEmail({ asunto: 'Hola', cuerpo: 'Otro', nota: 'Más cercano', base: 1 }, anterior)
+  assert.equal(conNota.ok && conNota.edicion.nota, 'Más cercano')
+  assert.equal(validarEdicionEmail({ asunto: 'Hola', cuerpo: ' Texto ', base: 1 }, anterior).ok, false)
+  assert.equal(validarEdicionEmail({ asunto: '', cuerpo: 'x', base: 1 }, anterior).ok, false)
+  assert.equal(validarEdicionEmail({ asunto: 'a\nb', cuerpo: 'x', base: 1 }, anterior).ok, false)
+  assert.equal(validarEdicionEmail({ asunto: 'a', cuerpo: 'x', base: 0 }, anterior).ok, false)
+  assert.equal(validarEdicionEmail({ asunto: 'a', cuerpo: 'x'.repeat(5001), base: 1 }, null).ok, false)
 })

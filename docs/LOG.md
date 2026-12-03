@@ -4,6 +4,12 @@
 
 ## 3/12/2026
 
+- **Cambio — los emails aprenden el estilo de Ysst** (petición de Ysst: darles su toque personal y que los siguientes salgan con su estilo; OK de Ysst al diseño, editar antes y después de enviar):
+  - **App:** botón «Editar» en el borrador del ticket («Web analizada») y «Editar el email enviado» en «Email enviado» y «Llamar». Asunto, texto y «¿Por qué lo cambias?» (opcional). Se guarda como **versión nueva** del informe `email` con `creado_por = 'ysst'` (el original de Claude no se toca) y `datos` = `{asunto, editado_de, original_claude, nota, etapa, autor}`. «Copiar email» copia ya la versión de Ysst.
+  - Ruta `POST /api/tickets/[id]/email-editado` (`guardar_informe`, que ya rechaza tickets cerrados y leads «no llamar»); si hay una versión más nueva que la de la pantalla, 409 y recarga; sin cambios, no guarda. **Sin migración.** Lógica pura (`partesEmail`, `componerEmailMd`, `validarEdicionEmail`) en `lib/tickets.ts` con pruebas. `input` de shadcn añadido (sin el paquete `cn` que mete el CLI).
+  - **Skill `/analizar-web` v3:** el paso 5 lee `estilo-emails.md` (reglas de voz, estructura y palabras; empieza vacío) y los últimos 8 pares «borrador de Claude → versión final de Ysst» con sus notas; el archivo manda sobre los ejemplos y las reglas fijas (sin demos, sin precios, remitente, baja) siempre se cumplen. Cada 5 ediciones nuevas propone cambios al archivo; solo se editan con OK de Ysst.
+  - Probado: pruebas unitarias, `next build`, las consultas SQL de la ruta y de la skill contra un Postgres 16 local (dos ediciones seguidas, notas encadenadas, «no llamar» rechazado) y la consulta de la skill contra Supabase (solo lectura; 0 filas, aún no hay ediciones). **Sin probar en el navegador** (el login de Supabase no se salta en local): revisarlo en la vista previa de Vercel.
+
 - **Cambio — buscar un lead por el teléfono que te llama** (petición de Ysst: un lead devuelve la llamada y hay que tener su ficha delante al instante; OK de Ysst al plan y a medir la velocidad con subagentes):
   - Botón de teléfono siempre visible (abajo a la derecha; en el móvil, redondo y grande) y tecla `/` en el ordenador. Se pega o teclea el número en cualquier formato (`+34 635 48 90 12`, `0034…`, `635.48.90.12`, sin prefijo o un trozo de ≥ 4 cifras).
   - **Sin migración:** `phone_normalizado` ya es siempre `34` + 9 dígitos (3.489 de 3.622 leads; los 4 extranjeros usan los dígitos de `phone`). Buscar en la base tarda ~2 ms sin índice (medido con EXPLAIN); un índice no compensa a este tamaño.
