@@ -2,6 +2,15 @@
 
 > Lo relevante que cambia o se decide en Prospección, con fecha. Lo más nuevo, arriba. Cada sesión añade aquí sus cambios y decisiones; el estado actual resumido está en [`contexto.md`](contexto.md).
 
+## 3/12/2026
+
+- **Cambio — arrastrar tarjetas en el tablero** (petición de Ysst: mover a mano un ticket entre columnas, p. ej. de «Analizando» a «Web construida»):
+  - Migración `supabase/migrations/20261203000000_tickets_mover_libre.sql` (solo añade): `mover_ticket_libre` y `tarea_encaja`. No toca tablas ni funciones de 0002. **Pendiente de aplicar en Supabase con el OK de Ysst**; sin ella, el arrastre da error. Pruebas en `supabase/tests/tickets_mover_libre.sql` (Postgres 16 local, pasan junto a las de 0002).
+  - Reglas: de cualquier columna abierta a cualquier otra; los cierres («Cliente», «No interesado», «Descartado») piden confirmación; un cerrado nunca se reabre; lead en «no llamar» solo se cierra; misma versión que vio la pantalla e historial en `ticket_eventos` (nota «Movido a mano en el tablero.» si no hay otra).
+  - Mismos efectos que el movimiento normal: «Email enviado» pone `email_enviado_at = ahora` (arranca los 2 días laborables para «Llamar»); «Llamar» a mano, sin alerta; «Interesado» encarga el informe completo; los cierres definitivos ponen `no_llamar` y apuntan el toque en `interacciones`. La cola de Claude sigue al ticket: «Nuevo»/«Analizando» encargan un `analizar`, y las tareas que ya no encajan en la etapa nueva se cancelan («Cancelada: el ticket se movió a mano a …»).
+  - App: ruta `POST /api/tickets/[id]/mover-libre`; tablero con arrastre propio (eventos de puntero, sin librería nueva): ratón directo, pulsación larga en el móvil, desplazamiento automático en los bordes, soltar también en las pastillas de etapas, barra de cierres abajo, Esc cancela; menú «Mover a…» en cada tarjeta para teclado. Movimiento optimista: si la base lo rechaza (otra pestaña, Claude o «Llamar» automático lo movieron), vuelve a su sitio y recarga. `dropdown-menu` de shadcn añadido (sin el paquete `cn` que el CLI metía por error). `CONFIRMAR` pasa a `components/tickets/comun.ts`.
+  - Probado en local contra una copia de la base (Postgres 16) con Playwright: escritorio (ratón, pastilla, Esc, cierre con confirmación y motivo, menú con teclado, conflicto de versión) y móvil (iPhone 13: deslizar no arrastra, pulsación larga + arrastre, autodesplazamiento, toque abre el ticket).
+
 ## 2/12/2026
 
 - **Cambio — migración `20261202000000_tickets.sql` aplicada en Supabase** (OK de Ysst, 21:25 h, por el conector). Comprobado: 4 tablas, funciones, `anon` sin acceso; el asesor de seguridad solo avisa de «RLS sin políticas» (es lo buscado).

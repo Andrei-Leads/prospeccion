@@ -9,7 +9,11 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  CIERRES_TABLERO,
   COLUMNAS,
+  destinosLibres,
+  esCierreTablero,
+  tareaEncaja,
   ETAPAS,
   ETAPAS_CERRADAS,
   actorValido,
@@ -122,4 +126,35 @@ test('errores de la base → HTTP', () => {
   assert.equal(traducirErrorTicket({ code: '23505' })?.error, 'Este lead ya tiene un ticket abierto.')
   assert.equal(traducirErrorTicket({ code: '42P01', message: 'x' }), null)
   assert.equal(traducirErrorTicket(new Error('x')), null)
+})
+
+// ───────── Arrastrar en el tablero (0003, mover_ticket_libre) ─────────
+
+test('arrastre: desde una abierta, a cualquier otra etapa; un cerrado no se mueve', () => {
+  for (const de of COLUMNAS.map((c) => c.etapa)) {
+    const d = destinosLibres(de)
+    assert.equal(d.length, ETAPAS.length - 1)
+    assert.ok(!d.includes(de))
+    for (const c of CIERRES_TABLERO) assert.ok(d.includes(c))
+  }
+  for (const de of ETAPAS_CERRADAS) assert.deepEqual(destinosLibres(de), [])
+  assert.ok(destinosLibres('analizando').includes('web_construida'))
+})
+
+test('arrastre: los tres cierres piden confirmación', () => {
+  assert.deepEqual([...CIERRES_TABLERO], ['cliente', 'no_interesado', 'descartado'])
+  assert.ok(esCierreTablero('descartado'))
+  assert.ok(!esCierreTablero('web_ensenada'))
+})
+
+test('tareaEncaja: espejo de public.tarea_encaja', () => {
+  assert.ok(tareaEncaja('analizar', 'nuevo'))
+  assert.ok(tareaEncaja('analizar', 'analizando'))
+  assert.ok(!tareaEncaja('analizar', 'web_analizada'))
+  for (const e of ['interesado', 'web_construida', 'web_ensenada'] as const) {
+    assert.ok(tareaEncaja('informe_completo', e))
+    assert.ok(tareaEncaja('construir', e))
+  }
+  assert.ok(!tareaEncaja('informe_completo', 'email_enviado'))
+  assert.ok(!tareaEncaja('construir', 'llamar'))
 })

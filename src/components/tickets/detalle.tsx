@@ -53,6 +53,7 @@ import { CabeceraTickets } from './cabecera'
 import {
   avisarError,
   comandoTarea,
+  CONFIRMAR,
   copiarTexto,
   diaConSemana,
   diasDesde,
@@ -290,7 +291,10 @@ function PasoClaude({
         <p className="m-0 flex gap-2 text-[13.5px] text-pretty text-rojo-tinta">
           <TriangleAlertIcon aria-hidden className="mt-0.5 size-4 flex-none" />
           <span>
-            {ult.estado === 'error' ? 'Falló tras 3 intentos' : `Falló el intento ${ult.intentos}`}: {ult.error}
+            {/* Cancelada al mover el ticket a mano (tablero): no es un fallo de Claude. */}
+            {ult.error.startsWith('Cancelada')
+              ? ult.error
+              : `${ult.estado === 'error' ? 'Falló tras 3 intentos' : `Falló el intento ${ult.intentos}`}: ${ult.error}`}
           </span>
         </p>
       )}
@@ -527,29 +531,6 @@ const TEXTO_MOVER: Partial<Record<Etapa, string>> = {
   cliente: 'Es cliente',
   no_interesado: 'No interesado',
   descartado: 'Descartar',
-}
-
-const CONFIRMAR: Partial<Record<Etapa, { titulo: string; texto: string; accion: string; peligro: boolean }>> = {
-  no_interesado: {
-    titulo: '¿Cerrar como «No interesado»?',
-    texto:
-      'Es definitivo. El ticket se cierra para siempre, el lead pasa a «no llamar» y nunca se le podrá abrir otro ticket ni escribir otro email.',
-    accion: 'Cerrar como no interesado',
-    peligro: true,
-  },
-  descartado: {
-    titulo: '¿Descartar este ticket?',
-    texto:
-      'Es definitivo. El ticket se cierra para siempre, el lead pasa a «no llamar» y nunca se le podrá abrir otro ticket ni escribir otro email.',
-    accion: 'Descartar para siempre',
-    peligro: true,
-  },
-  cliente: {
-    titulo: '¿Cerrar como cliente?',
-    texto: 'El ticket se cierra y no se puede reabrir. Quedará en «Cerrados».',
-    accion: 'Cerrar como cliente',
-    peligro: false,
-  },
 }
 
 function Movimientos({ t, refrescar }: { t: Detalle; refrescar: Refrescar }) {

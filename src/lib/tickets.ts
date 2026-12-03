@@ -8,7 +8,8 @@
  *    (`supabase/migrations/20261202000000_tickets.sql`): `transicion_permitida`
  *    decide qué movimientos valen y se aplican solo con sus funciones. Esto es
  *    un espejo para pintar los botones; si cambia allí, cambia aquí (y la
- *    prueba que cuenta las transiciones avisa).
+ *    prueba que cuenta las transiciones avisa). El tablero, además, mueve
+ *    libremente con `mover_ticket_libre` (0003; `destinosLibres`).
  *
  * Decisiones de Ysst (02/12/2026):
  *   · Antes del interés, Claude solo escribe un BRIEF corto para el email; el
@@ -123,6 +124,35 @@ export const esEtapaManual = (v: unknown): v is EtapaManual =>
 /** Movimientos que hace Ysst a mano con un botón desde la etapa `de`. */
 export function movimientosManuales(de: Etapa): Etapa[] {
   return movimientosDesde(de).filter(esEtapaManual)
+}
+
+// ───────────────────────── Arrastrar en el tablero ─────────────────────────
+
+/**
+ * Movimiento libre del tablero (03/12/2026, migración 0003,
+ * `mover_ticket_libre`): Ysst arrastra una tarjeta de cualquier columna
+ * abierta a cualquier otra, o a un cierre. Un cerrado nunca se reabre y un
+ * lead en «no llamar» solo se puede cerrar (lo impone la base).
+ */
+export const CIERRES_TABLERO = ['cliente', 'no_interesado', 'descartado'] as const
+export type CierreTablero = (typeof CIERRES_TABLERO)[number]
+export const esCierreTablero = (v: unknown): v is CierreTablero =>
+  typeof v === 'string' && (CIERRES_TABLERO as readonly string[]).includes(v)
+
+/** A dónde se puede arrastrar un ticket desde `de`: cualquier otra etapa si está abierto. */
+export function destinosLibres(de: Etapa): Etapa[] {
+  if (!estaAbierta(de)) return []
+  return ETAPAS.filter((a) => a !== de)
+}
+
+/**
+ * ¿Tiene sentido una tarea de Claude en esta etapa? Espejo de
+ * `public.tarea_encaja`: al mover a mano, la base cancela las que no encajan
+ * (y el tablero no las pinta).
+ */
+export function tareaEncaja(tipo: TipoTarea, etapa: Etapa): boolean {
+  if (tipo === 'analizar') return etapa === 'nuevo' || etapa === 'analizando'
+  return etapa === 'interesado' || etapa === 'web_construida' || etapa === 'web_ensenada'
 }
 
 // ───────────────────────── Actores ─────────────────────────
