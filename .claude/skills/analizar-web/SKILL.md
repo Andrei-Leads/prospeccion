@@ -7,6 +7,8 @@ disable-model-invocation: true
 
 # /analizar-web <lead_key>
 
+> **v3.1 (3/12/2026):** paso 3a.5: email de contacto (con MX comprobado) y consulta a la Lista Robinson con `robinson.mjs`; el borrador lleva el «Para:» o un aviso de no enviar.
+>
 > **v3 (3/12/2026):** el email copia el estilo de Ysst: lee `estilo-emails.md` y los últimos borradores que Ysst reescribió en la app (paso 5), y cada 5 ediciones propone actualizar el estilo (paso 8).
 >
 > **v2 (3/12/2026):** 6 subagentes (se añaden competencia local y presencia fuera de la web), PageSpeed con clave, axe-core, cookies medidas, dominio y correo, y cada hallazgo etiquetado para el dueño o técnico. v1: 2/12/2026. Los encargos de los subagentes están al final de este archivo para que Ysst los edite.
@@ -35,6 +37,7 @@ Ysst revisa el borrador, lo envía **desde su propio correo** y pulsa «Marcar c
 - **No apliques migraciones ni cambies el esquema.** Solo las funciones de abajo.
 - **Solo comprobaciones pasivas.** Leer páginas, cabeceras, DNS y APIs públicas. Nada de escáneres de vulnerabilidades (WPScan, nmap, fuerza bruta de rutas como `/wp-admin` o `/.env`), ni muchas peticiones seguidas: como máximo unas 30 páginas de su web por análisis.
 - **No instales paquetes.** La única descarga permitida es el script de axe-core del paso 3a, en la carpeta temporal de la sesión.
+- **Robinson:** a Adigital solo se envía el hash (lo hace `robinson.mjs`), nunca el correo en claro. Si el email figura en la lista o no se pudo consultar, el borrador lleva el aviso de no enviar (paso 5).
 
 ## Cómo se habla con la base
 
@@ -174,6 +177,24 @@ select c.lead_key, c.title, c.category, c.ciudad_real, c.website, c.sin_web,
 
 Si salen menos de 2, dilo en «sin comprobar»: la base no tiene competencia de esa zona.
 
+**5. Email de contacto y Lista Robinson** (lo hace el agente principal; da el destinatario del email).
+
+1. **Candidatos**, por este orden: `leads.emails`, la ficha interna (`ficha`) y la web: portada, contacto, aviso legal y privacidad (enlaces `mailto:` y texto). Con `curl -sSL` y `grep -oiE '[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}'`. Descarta los de ejemplo o de terceros (`@sentry`, `@wixpress`, `@example`, el de la agencia que hizo la web, etc.). Apunta la fuente (URL) de cada uno.
+2. **¿Recibe correo?** Formato válido y registro MX del dominio: `curl -sS "https://dns.google/resolve?name=<dominio>&type=MX" | jq -c '[.Answer[]?.data]'`. Sin MX, o con **MX nulo** (`0 .` o `0 <dominio>.`, «este dominio no acepta correo»), no vale. Los de Gmail, Hotmail, etc. valen.
+3. **Elige uno**: el del propio dominio de la web antes que uno gratuito; uno genérico (`info@`, `contacto@`, `administracion@`) antes que uno con nombre de persona, salvo que sea el único.
+4. **Lista Robinson** del elegido (y de los demás válidos, en la misma llamada, hasta 60), desde la raíz del repo `prospeccion`:
+
+   ```bash
+   node .claude/skills/analizar-web/robinson.mjs email <email> [<otro> …]
+   ```
+
+   Necesita `ROBINSON_API_KEY` y `ROBINSON_API_SECRET` en el entorno. Devuelve por cada uno `figura`, `sectores`, `prueba` (la firma de Adigital: **guárdala**, es la prueba de la consulta) y `valida_hasta` (la consulta vale 1 mes). Si sale `{"error": …}`, **no repitas en bucle**: estado `sin_consultar` con el motivo.
+5. Estado (va a `datos.email_contacto` del brief):
+   - `apto`: email válido con MX y `figura = false`. Es el «Para:» del borrador.
+   - `sin_email`: ningún email válido (no hay, sin MX o MX nulo). Robinson no hace falta.
+   - `en_robinson`: `figura = true`. **No se envía email** a ese negocio.
+   - `sin_consultar`: hay email válido pero Robinson no se pudo consultar.
+
 #### 3b. Lanzar los 6 subagentes a la vez
 
 En un mismo mensaje, con los encargos de «Encargos de los subagentes» (A a F). Sustituye `<url>`, `<nombre>`, `<sector>`, `<ciudad>`, `<tmp>` y pega en cada uno lo que le sirva de `ficha`, `metricas`, PageSpeed y competencia. Cada uno devuelve **solo sus hallazgos**, con evidencia, etiquetados (ver abajo), sin redactar el email.
@@ -261,9 +282,17 @@ En español, de **Andrei Leads**, para que Ysst lo envíe desde su correo. Regla
 - **Línea clara para darse de baja** al final, por ejemplo: «Si no te interesa, contesta "no" y no volveré a escribirte.»
 - Tuteo o usted según el tono de su web (si duda, usted).
 
+**Destinatario y avisos.** La primera línea del borrador es el «Para:» del paso 3a.5. Si `email_contacto.estado` no es `apto`, el borrador empieza con un aviso en lugar del «Para:» y en «Notas para Ysst» dices que toca **llamar** (o, con `sin_consultar`, comprobar Robinson a mano):
+
+- `sin_email`: `> ⚠️ NO ENVIAR: no hay email que reciba correo (<motivo, p. ej. MX nulo en dominio.es>). Llamar.`
+- `en_robinson`: `> ⚠️ NO ENVIAR: el email figura en la Lista Robinson (consulta del <fecha>). Llamar si el teléfono no está en Robinson.`
+- `sin_consultar`: `> ⚠️ NO ENVIAR TODAVÍA: Robinson sin consultar (<motivo>). Comprobar antes de enviar.`
+
 Formato:
 
 ```markdown
+**Para:** <email> · Robinson: no figura (consulta <AAAA-MM-DD>, vale hasta <AAAA-MM-DD>)
+
 **Asunto:** <asunto corto y concreto>
 
 <cuerpo>
@@ -292,7 +321,7 @@ select id, version from public.guardar_informe(
 
 ```json
 {
-  "skill": "analizar-web", "version_skill": "v3",
+  "skill": "analizar-web", "version_skill": "v3.1",
   "url": "...", "fecha": "AAAA-MM-DD",
   "mejoras": [{"titulo": "...", "evidencia": "...", "por_que": "...", "prioridad": 1}],
   "frase_email": "...",
@@ -310,12 +339,16 @@ select id, version from public.guardar_informe(
                 "redes": [{"red": "...", "url": "...", "ultima_publicacion": null}], "anios_sin_cambios": null},
   "hallazgos": [{"area": "negocio|tecnica|diseno|imagenes|competencia|presencia",
                  "titulo": "...", "para": "dueño|técnico", "gravedad": "alta|media|baja", "evidencia": "..."}],
+  "email_contacto": {"estado": "apto|sin_email|en_robinson|sin_consultar", "email": "...", "fuente": "URL",
+                     "mx_ok": true, "motivo": null,
+                     "candidatos": [{"email": "...", "fuente": "URL", "mx_ok": true}],
+                     "robinson": {"figura": false, "sectores": [], "prueba": "...", "fecha": "AAAA-MM-DDTHH:MM:SSZ", "valida_hasta": "AAAA-MM-DD"}},
   "imagenes_inventariadas": 0,
   "sin_comprobar": ["..."]
 }
 ```
 
-`datos` del email: `{"asunto": "...", "mejoras_usadas": [1, 2], "ejemplos_estilo": <cuántos pares de Ysst leíste>, "skill": "analizar-web", "version_skill": "v3"}`.
+`datos` del email: `{"para": "<email o null>", "estado_email": "apto|sin_email|en_robinson|sin_consultar", "robinson_valida_hasta": "AAAA-MM-DD", "asunto": "...", "mejoras_usadas": [1, 2], "ejemplos_estilo": <cuántos pares de Ysst leíste>, "skill": "analizar-web", "version_skill": "v3.1"}`.
 
 Los campos que no se pudieron comprobar van a `null` y a `sin_comprobar`; nunca un valor inventado.
 
@@ -335,10 +368,11 @@ select etapa, version from public.tickets where id = <ticket_id>;
 Corta, en español:
 
 1. Las 3–5 mejoras en una línea cada una.
-2. El borrador del email completo, listo para copiar.
-3. Lo que no se pudo comprobar.
-4. Recordatorio: «Revísalo (si lo cambias, pulsa "Editar" en el ticket y guarda tu versión: así aprendo tu estilo), envíalo desde tu correo y pulsa "Marcar como enviado" en el tablero. Si en 2 días laborables no contesta, el ticket pasa solo a "Llamar".»
-5. **Si toca revisar el estilo:** cuenta las versiones de Ysst posteriores a la «Última revisión» de `estilo-emails.md` (`select count(*) from public.informes where tipo = 'email' and creado_por = 'ysst' and creado_at >= '<fecha de la última revisión>'`). Si son **5 o más**, propón al final, en una lista corta, los cambios a `estilo-emails.md` que ves repetidos en esos pares (por ejemplo: «En 4 de 5 quitas la segunda mejora: ¿la hago regla?»). **No edites el archivo** hasta que Ysst diga que sí; cuando lo diga, actualiza las reglas, la «Última revisión» y el «Historial».
+2. Destinatario: el email, de dónde sale y el resultado de Robinson (o por qué no se envía y hay que llamar). La consulta vale 1 mes: si se envía más tarde, hay que repetirla.
+3. El borrador del email completo, listo para copiar.
+4. Lo que no se pudo comprobar.
+5. Recordatorio: «Revísalo (si lo cambias, pulsa "Editar" en el ticket y guarda tu versión: así aprendo tu estilo), envíalo desde tu correo y pulsa "Marcar como enviado" en el tablero. Si en 2 días laborables no contesta, el ticket pasa solo a "Llamar".»
+6. **Si toca revisar el estilo:** cuenta las versiones de Ysst posteriores a la «Última revisión» de `estilo-emails.md` (`select count(*) from public.informes where tipo = 'email' and creado_por = 'ysst' and creado_at >= '<fecha de la última revisión>'`). Si son **5 o más**, propón al final, en una lista corta, los cambios a `estilo-emails.md` que ves repetidos en esos pares (por ejemplo: «En 4 de 5 quitas la segunda mejora: ¿la hago regla?»). **No edites el archivo** hasta que Ysst diga que sí; cuando lo diga, actualiza las reglas, la «Última revisión» y el «Historial».
 
 ## Encargos de los subagentes
 
