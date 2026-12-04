@@ -232,6 +232,36 @@ móvil, ahí se ve cuál de las cuatro falla sin abrir un lead.
 `/api/marcar` valida el número contra E.164 y usa `execFile`, nunca `exec`: con
 `exec` un número con `;` dentro sería ejecución de órdenes arbitrarias.
 
+### Desde la app en la nube (Vercel): el ayudante del PC
+
+El servidor de Vercel no tiene KDE Connect, así que las vías C y D no existen
+ahí. La pestaña de Chrome sí está en el PC: el botón (vía **E**, la de serie en
+la nube) le pasa el número a un servicio pequeño que escucha en
+`127.0.0.1:47160`, y él ejecuta `kdeconnect-cli --share`. Si el ayudante no
+contesta, el botón prueba el enlace `tel:`.
+
+Instalar (una vez, desde la carpeta del repo, en el PC):
+
+```bash
+bash herramientas/ayudante-marcar/instalar.sh
+```
+
+Lo copia a `~/.local/share/andrei-leads/`, crea la clave en
+`~/.config/andrei-leads/ayudante-marcar.env` (permisos 600) y lo deja como
+servicio de usuario que arranca al iniciar sesión. Luego, en la app web:
+flechita junto al número → «Clave del ayudante» → pegar → «Guardar y probar».
+Chrome pide una vez permiso para acceder a apps de este dispositivo: aceptar.
+
+| | |
+|---|---|
+| Estado | `systemctl --user status ayudante-marcar` |
+| Registro | `journalctl --user -u ayudante-marcar -n 20` |
+| Probar sin la app | `curl -s -H "Authorization: Bearer $(grep -oP '(?<=AYUDANTE_CLAVE=).*' ~/.config/andrei-leads/ayudante-marcar.env)" 127.0.0.1:47160/estado` |
+| Desinstalar | `systemctl --user disable --now ayudante-marcar` |
+
+Seguridad: solo escucha en 127.0.0.1, exige la clave en cada petición (otra web
+abierta en Chrome no puede hacer sonar el móvil), valida E.164 y usa `execFile`.
+
 ## Tres decisiones que conviene conocer
 
 **1. Elegir no guarda.** Pulsar un resultado lo *selecciona* y rellena la fecha

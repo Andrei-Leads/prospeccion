@@ -9,6 +9,9 @@
  *   B `location` — window.location.href = "tel:…". Igual, pero por código.
  *   C `handler`  — kdeconnect-handler en el HOST, desde el servidor.
  *   D `share`    — kdeconnect-cli --share, le manda la URL al móvil. ← la de serie
+ *   E `ayudante` — lo mismo que D, pero lo pide el NAVEGADOR al ayudante del PC
+ *                  (`herramientas/ayudante-marcar/`). ← la de serie en la nube,
+ *                  donde el servidor (Vercel) no tiene KDE Connect.
  *
  * A y B dependen de que Chrome acepte saltar a una aplicación externa, cosa que
  * puede bloquearse sin avisar. C y D no pasan por el navegador, así que son el
@@ -19,9 +22,13 @@
  * haya que tocar a diario.
  */
 
-export type ViaMarcado = 'enlace' | 'location' | 'handler' | 'share'
+import { marcarConAyudante } from './ayudante'
+
+export type ViaMarcado = 'enlace' | 'location' | 'handler' | 'share' | 'ayudante'
 
 export const VIA_POR_DEFECTO: ViaMarcado = 'share'
+/** En la nube no hay servidor con KDE Connect: de serie, el ayudante del PC. */
+export const VIA_POR_DEFECTO_NUBE: ViaMarcado = 'ayudante'
 
 /** Dónde se recuerda la elección. Es una comodidad por navegador, no un ajuste
  *  del sistema: si se pierde, se vuelve a la de serie y no pasa nada. */
@@ -29,11 +36,13 @@ const CLAVE_ALMACEN = 'andrei-leads:via-marcado'
 
 export type Via = {
   clave: ViaMarcado
-  letra: 'A' | 'B' | 'C' | 'D'
+  letra: 'A' | 'B' | 'C' | 'D' | 'E'
   etiqueta: string
   detalle: string
   /** true si hay que pedírselo al servidor; false si lo hace el navegador. */
   enServidor: boolean
+  /** Dónde tiene sentido ofrecerla: la app en el PC, la de Vercel o las dos. */
+  donde: 'local' | 'nube' | 'ambas'
 }
 
 export const VIAS: Via[] = [
@@ -43,6 +52,15 @@ export const VIAS: Via[] = [
     etiqueta: 'Enviar al móvil',
     detalle: 'kdeconnect-cli --share · no pasa por el navegador',
     enServidor: true,
+    donde: 'local',
+  },
+  {
+    clave: 'ayudante',
+    letra: 'E',
+    etiqueta: 'Ayudante del PC',
+    detalle: 'el navegador pide a 127.0.0.1 que use KDE Connect',
+    enServidor: false,
+    donde: 'nube',
   },
   {
     clave: 'handler',
@@ -50,6 +68,7 @@ export const VIAS: Via[] = [
     etiqueta: 'Handler del escritorio',
     detalle: 'kdeconnect-handler en el host · tampoco pasa por el navegador',
     enServidor: true,
+    donde: 'local',
   },
   {
     clave: 'enlace',
@@ -57,6 +76,7 @@ export const VIAS: Via[] = [
     etiqueta: 'Enlace tel:',
     detalle: 'Lo abre el navegador · Chrome puede bloquearlo',
     enServidor: false,
+    donde: 'ambas',
   },
   {
     clave: 'location',
@@ -64,10 +84,22 @@ export const VIAS: Via[] = [
     etiqueta: 'Salto por código',
     detalle: 'window.location · mismo permiso de Chrome que el enlace',
     enServidor: false,
+    donde: 'local',
   },
 ]
 
 export const POR_CLAVE = new Map(VIAS.map((v) => [v.clave, v]))
+
+/** Las vías que se ofrecen según dónde corre la app. */
+export function viasDe(enNube: boolean): Via[] {
+  return VIAS.filter((v) => v.donde === 'ambas' || v.donde === (enNube ? 'nube' : 'local'))
+}
+
+/** La vía guardada, si vale aquí; si no, la de serie de este sitio. */
+export function viaValida(guardada: ViaMarcado, enNube: boolean): ViaMarcado {
+  if (viasDe(enNube).some((v) => v.clave === guardada)) return guardada
+  return enNube ? VIA_POR_DEFECTO_NUBE : VIA_POR_DEFECTO
+}
 
 /** Los teléfonos vienen como `+34600111222`, `34600111222` o `600 11 12 22`. */
 export function aE164(crudo: string): string | null {
@@ -141,6 +173,15 @@ export type Marcado = { ok: boolean; mensaje: string }
 export async function marcar(telE164: string, via: ViaMarcado): Promise<Marcado> {
   const v = POR_CLAVE.get(via)
   if (!v) return { ok: false, mensaje: 'Vía de marcado desconocida.' }
+
+  if (via === 'ayudante') {
+    const r = await marcarConAyudante(telE164)
+    if (r.tipo === 'ok') return { ok: true, mensaje: r.mensaje }
+    if (r.tipo === 'error') return { ok: false, mensaje: r.mensaje }
+    // Apagado o sin clave: no dejar a Ysst sin llamar. Se prueba el `tel:`.
+    window.location.href = `tel:${telE164}`
+    return { ok: false, mensaje: `${r.mensaje} Probando con el enlace tel:.` }
+  }
 
   if (!v.enServidor) {
     window.location.href = `tel:${telE164}`
