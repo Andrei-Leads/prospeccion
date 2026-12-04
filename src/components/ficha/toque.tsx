@@ -295,7 +295,7 @@ export function PanelToque({
               telefonoE164={negocio.telefonoE164}
               etiqueta={negocio.telefono ?? `+${negocio.telefonoE164}`}
               onAviso={avisar}
-              soloEnlace={!negocio.appLocal}
+              enNube={!negocio.appLocal}
             />
             <button
               type="button"

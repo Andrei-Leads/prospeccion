@@ -2,7 +2,7 @@
 
 > Foto del estado del proyecto para el agente que trabaje aquí (local o en la nube). Se actualiza cuando cambia el contexto. El historial de cambios y decisiones está en [`LOG.md`](LOG.md).
 >
-> Última actualización: 3/12/2026.
+> Última actualización: 4/12/2026.
 
 ## Negocio y objetivo
 
@@ -17,6 +17,7 @@
 - **Esquema:** solo con migraciones versionadas en `supabase/migrations/`, y con el OK de Ysst.
 - **Sesiones en la nube:** no pueden conectar por TCP a Postgres (solo HTTPS). Desde la nube se escribe código; las pruebas con datos se hacen en el PC de Ysst o en Vercel. El conector de Supabase de claude.ai (`execute_sql`, `apply_migration`, `list_tables`) sí funciona.
 - **Tema:** claro u oscuro según el dispositivo, con botón sol/luna junto a «Salir» (3/12/2026). Colores solo como tokens de `src/app/globals.css` (bloque oscuro en `@theme` y claro en `.light`); nada de hexadecimales en los componentes.
+- **Marcar al móvil desde la nube:** el servidor de Vercel no tiene KDE Connect; el botón usa el ayudante del PC (`herramientas/ayudante-marcar/`, `127.0.0.1:47160`, vía E). Instalación y clave en el README («Desde la app en la nube»).
 - **Contraseña de la base cambiada el 2/12/2026:** hay que actualizarla en `.env.local` del PC y en Bitwarden.
 
 ## Incidente con un lead y regla de demos (2/12/2026)

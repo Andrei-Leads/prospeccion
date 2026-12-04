@@ -17,14 +17,16 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import {
   POR_CLAVE,
-  VIAS,
   guardarVia,
   marcar,
   suscribirVia,
   viaActual,
   viaEnServidor,
+  viaValida,
+  viasDe,
   type ViaMarcado,
 } from '@/lib/marcar'
+import { guardarClave, leerClave, probarAyudante } from '@/lib/ayudante'
 
 const MONO = 'font-f-mono'
 
@@ -42,7 +44,7 @@ export function BotonLlamar({
   telefonoE164,
   etiqueta,
   onAviso,
-  soloEnlace = false,
+  enNube = false,
 }: {
   /** Sin el «+»: como viene de la base. */
   telefonoE164: string
@@ -50,11 +52,10 @@ export function BotonLlamar({
   etiqueta: string
   onAviso: (texto: string, tono: 'verde' | 'rojo') => void
   /**
-   * En la nube (Vercel) el servidor no tiene KDE Connect: solo vale el enlace
-   * `tel:` (en el móvil llama; en el PC, Chrome puede mandarlo al Android).
-   * Opción C pendiente: que la nube use el KDE Connect del PC por localhost.
+   * En la nube (Vercel) el servidor no tiene KDE Connect: se ofrecen el
+   * ayudante del PC (vía E, de serie) y el enlace `tel:`.
    */
-  soloEnlace?: boolean
+  enNube?: boolean
 }) {
   const caja = useRef<HTMLDivElement>(null)
   const [abierto, setAbierto] = useState(false)
@@ -63,7 +64,10 @@ export function BotonLlamar({
   // El servidor pinta siempre la vía de serie y el cliente la que haya
   // guardada; React reconcilia la diferencia después de hidratar.
   const viaGuardada = useSyncExternalStore(suscribirVia, viaActual, viaEnServidor)
-  const via: ViaMarcado = soloEnlace ? 'enlace' : viaGuardada
+  const via: ViaMarcado = viaValida(viaGuardada, enNube)
+  const vias = viasDe(enNube)
+  const [clave, setClave] = useState('')
+  const [probando, setProbando] = useState(false)
 
   const tel = `+${telefonoE164}`
   const actual = POR_CLAVE.get(via)!
@@ -94,14 +98,29 @@ export function BotonLlamar({
     setMarcando(false)
   }
 
+  function abrirMenu() {
+    if (!abierto && enNube) setClave(leerClave())
+    setAbierto((v) => !v)
+  }
+
+  async function guardarYProbar() {
+    const limpia = clave.trim()
+    guardarClave(limpia)
+    setProbando(true)
+    const r = await probarAyudante(limpia)
+    setProbando(false)
+    onAviso(r.mensaje, r.tipo === 'ok' ? 'verde' : 'rojo')
+  }
+
   function elegir(nueva: ViaMarcado) {
     guardarVia(nueva)
     setAbierto(false)
     onAviso(`Marcarás con la vía ${POR_CLAVE.get(nueva)!.letra}. Se recuerda.`, 'verde')
   }
 
-  // Las vías del servidor (C y D) acaban marcando en el móvil enlazado.
-  const rotulo = actual.enServidor ? '📱 Llamar desde el móvil' : `📞 Llamar · ${actual.etiqueta}`
+  // C, D y E acaban marcando en el móvil enlazado; A y B, con el handler de tel:.
+  const alMovil = actual.enServidor || via === 'ayudante'
+  const rotulo = alMovil ? '📱 Llamar desde el móvil' : `📞 Llamar · ${actual.etiqueta}`
   const contenido = (
     <>
       <span className="text-[12px] font-semibold text-f-rotulo">{marcando ? 'Enviando al móvil…' : rotulo}</span>
@@ -111,7 +130,7 @@ export function BotonLlamar({
 
   return (
     <div ref={caja} className="relative flex flex-1 items-stretch">
-      {actual.enServidor ? (
+      {alMovil ? (
         <button type="button" onClick={llamar} disabled={marcando} className={NUMERO}>
           {contenido}
         </button>
@@ -121,10 +140,9 @@ export function BotonLlamar({
         </a>
       )}
 
-      {!soloEnlace && (
       <button
         type="button"
-        onClick={() => setAbierto((v) => !v)}
+        onClick={abrirMenu}
         title={`Vía ${actual.letra} · ${actual.etiqueta}. Pulsa para cambiarla.`}
         aria-label="Cambiar vía de marcado"
         aria-expanded={abierto}
@@ -132,12 +150,11 @@ export function BotonLlamar({
       >
         {abierto ? '▴' : '▾'}
       </button>
-      )}
 
-      {abierto && !soloEnlace && (
+      {abierto && (
         <div className="absolute top-full left-0 z-20 mt-2 flex w-[320px] flex-col rounded-[10px] border border-f-linea-2 bg-f-alto-2 p-1.5 shadow-[0_16px_40px_var(--sombra)]">
           <span className="px-2.5 pt-1.5 pb-1 text-[12px] text-f-tenue">Vía de marcado</span>
-          {VIAS.map((v) => (
+          {vias.map((v) => (
             <button
               key={v.clave}
               type="button"
@@ -153,6 +170,36 @@ export function BotonLlamar({
               </span>
             </button>
           ))}
+          {enNube && (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault()
+                void guardarYProbar()
+              }}
+              className="mt-1 flex flex-col gap-1.5 border-t border-f-linea-2 px-2.5 pt-2.5 pb-1.5"
+            >
+              <label htmlFor="clave-ayudante" className="text-[12px] text-f-tenue">
+                Clave del ayudante (la que mostró <span className={MONO}>instalar.sh</span>)
+              </label>
+              <div className="flex gap-1.5">
+                <input
+                  id="clave-ayudante"
+                  type="password"
+                  autoComplete="off"
+                  value={clave}
+                  onChange={(e) => setClave(e.target.value)}
+                  className={`${MONO} min-w-0 flex-1 rounded-[7px] border border-f-linea-2 bg-f-panel px-2 py-1 text-[12px] text-f-tinta`}
+                />
+                <button
+                  type="submit"
+                  disabled={probando}
+                  className="flex-none cursor-pointer rounded-[7px] border border-f-linea-2 bg-f-alto-3 px-2.5 text-[12px] font-semibold text-f-tinta disabled:cursor-wait"
+                >
+                  {probando ? 'Probando…' : 'Guardar y probar'}
+                </button>
+              </div>
+            </form>
+          )}
         </div>
       )}
     </div>

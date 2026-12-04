@@ -2,6 +2,14 @@
 
 > Lo relevante que cambia o se decide en Prospección, con fecha. Lo más nuevo, arriba. Cada sesión añade aquí sus cambios y decisiones; el estado actual resumido está en [`contexto.md`](contexto.md).
 
+## 4/12/2026
+
+- **Cambio — mandar el número al móvil también desde la app en la nube** (Ysst: en Vercel no funcionaba; OK de Ysst al ayudante del PC):
+  - **Causa:** la vía D ejecuta `kdeconnect-cli` en el servidor; en Vercel el servidor está en Irlanda y no tiene KDE Connect, así que desde la migración a Supabase la nube solo ofrecía el enlace `tel:`, que en el PC de Ysst no llegaba al móvil (aceptado el aviso de Chrome, tampoco). El PR 9 (dub1, buscador) no tocó esto.
+  - **Arreglo:** `herramientas/ayudante-marcar/` — servicio Node sin dependencias en `127.0.0.1:47160` (servicio de usuario systemd, `instalar.sh`). El navegador le pasa el número y él ejecuta `kdeconnect-cli --share`. Clave obligatoria (Bearer, en `~/.config/andrei-leads/ayudante-marcar.env` y en el `localStorage` del navegador), E.164, `execFile`, CORS con `Access-Control-Allow-Private-Network`.
+  - Vía **E** «Ayudante del PC» en `lib/marcar.ts` (la de serie en la nube) + `lib/ayudante.ts`; en la nube vuelve la flechita con E y A y un campo «Clave del ayudante». Si el ayudante no contesta, se prueba el `tel:`.
+  - Probado: el ayudante con un `kdeconnect-cli` falso (clave mala 401, número con `;` 400, envío correcto) y una petición entre orígenes desde Chromium (preflight + 200). **Sin probar** en el PC de Ysst ni con el móvil real.
+
 ## 3/12/2026
 
 - **Cambio — `/analizar-web` v3.1: email de contacto + Lista Robinson** (petición de Ysst: que Claude busque a qué email escribir y lo compruebe en Robinson):
