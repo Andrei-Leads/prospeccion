@@ -1,0 +1,5 @@
+# Versiones fijadas, publicadas hace más de 2 semanas (4/12/2026).
+faster-whisper==1.2.1
+psycopg[binary]==3.3.9
+# PyAV: faster-whisper 1.2.1 falla con av 19 («metadata_errors»). 18.0.0 probado.
+av==18.0.0

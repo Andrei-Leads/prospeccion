@@ -49,6 +49,10 @@ Por defecto (reversibles): alerta solo en la app; Claude solo redacta el email y
 - Un lead marcado «no llamar» desde la cola de llamadas cierra su ticket como «Descartado» la próxima vez que carga el tablero o que Claude toma o termina una tarea.
 - App: `/tickets`, `/tickets/[id]`, `/tickets/cerrados`, `src/lib/tickets*.ts`, `src/components/tickets/`. Skills: `/analizar-web`, `/informe-completo`, `/construir-web` (ver `CLAUDE.md`). `/analizar-web` va por la **v3** (3/12/2026): 6 subagentes, competencia desde nuestra base y hallazgos etiquetados dueño/técnico; necesita el secreto `PAGESPEED_API_KEY` en el entorno. Desde la v3.1 busca el email de contacto y lo consulta en la Lista Robinson (`robinson.mjs`; necesita `ROBINSON_API_KEY` y `ROBINSON_API_SECRET`). **Estilo de Ysst en los emails:** Ysst reescribe el borrador en el ticket («Editar», antes o después de enviarlo, con nota opcional de por qué) y se guarda como versión nueva del informe `email` con autor `ysst`; la skill lee `.claude/skills/analizar-web/estilo-emails.md` y los últimos 8 pares «Claude → Ysst» antes de escribir, y cada 5 ediciones propone reglas nuevas para ese archivo (solo con OK de Ysst).
 
+## Notas de voz en la ficha (4/12/2026, PR sin fusionar)
+
+Pestaña «🎙 Notas» en todas las fichas (con y sin web): notas de voz o escritas que se quedan en el lead. La transcripción es gratis y local: Whisper (`large-v3-turbo`) en el PC de Ysst (`herramientas/transcriptor/`); con el PC apagado, las notas esperan en «pendiente». Audio en `notas_audio` 60 días; texto para siempre. Migración `20261204000000_notas.sql` **sin aplicar**. Claude lee `notas` + `interacciones` para resumir un lead (consulta en `CLAUDE.md`). Solo la voz de Ysst: nunca grabar la llamada.
+
 ## Diseño de la app
 
 Skills de diseño en `.claude/skills/` (Impeccable, las 7 de Emil Kowalski incluida `apple-design`) y Motion 14.14.0, con shadcn/ui primero. **Solo para apps como esta**, nunca para las webs de clientes del repo `kit`. Detalle en `CLAUDE.md`.
