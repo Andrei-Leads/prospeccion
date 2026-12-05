@@ -4,6 +4,16 @@
 
 ## 4/12/2026
 
+- **Cambio — notas de voz (y escritas) en la ficha de cada lead** (petición de Ysst: dejar registro de 50 llamadas al día y que Claude lo pueda resumir; OK de Ysst a Whisper en el PC, nada de pago):
+  - **Sin fichas nuevas:** los 3.622 leads (847 sin web) ya tienen ficha; las notas valen para todos. Leads que no vengan del scraper («crear lead a mano»): más adelante.
+  - **Migración `20261204000000_notas.sql` (aplicada en Supabase el 5/12/2026 con OK de Ysst):** `notas` (texto, origen voz/texto, estado pendiente → transcribiendo → lista | error) y `notas_audio` (bytea, borrado a los 60 días). El audio en la propia base y no en Storage: sin claves nuevas en Vercel ni en el PC; ~90 KB por nota de 30 s (la base ocupa 28 MB de 500).
+  - **App:** pestaña «🎙 Notas» y botón «🎙 Nota de voz» en la barra de la ficha. `MediaRecorder` Opus 24 kbps (mp4 en Safari), tocar para empezar/parar, máximo 5 min, «Reintentar subida» si falla, refresco cada 4 s mientras hay pendientes, corregir y borrar (doble pulsación). Rutas `/api/notas`, `/api/notas/[id]` y `/api/notas/[id]/audio`. Si la migración no está aplicada, la ficha sale igual y la pestaña lo dice.
+  - **Transcriptor:** `herramientas/transcriptor/` (Python, faster-whisper 1.2.1 + `large-v3-turbo` int8 en la CPU, servicio systemd de usuario, `instalar.sh`). Toma las notas con `FOR UPDATE SKIP LOCKED`, recupera las atascadas a los 15 min, 3 intentos, nombre del negocio como pista. PyAV fijado a 18.0.0 (con la 19, faster-whisper 1.2.1 falla).
+  - **Regla:** solo la voz de Ysst tras la llamada; nunca grabar la llamada (consentimiento).
+  - Probado: tipos y lint; migración y funciones de `lib/notas.ts` contra un Postgres 16 local; el transcriptor de punta a punta contra esa base (nota pendiente → lista) con el modelo `tiny` y un audio webm/Opus. **Sin probar:** la grabación en el navegador (el login no se salta en local) y la velocidad de `large-v3-turbo` en el PC de Ysst.
+
+- **Cambio — resultado «Núm. no existe»** (PR 13, fusionado): botón nuevo en la ficha; reutiliza el código `numero_erroneo`, que `lead_estado` ya trata como descartado (sale de la cola sin `no_llamar`). Sin migración.
+
 - **Cambio — mandar el número al móvil también desde la app en la nube** (Ysst: en Vercel no funcionaba; OK de Ysst al ayudante del PC):
   - **Causa:** la vía D ejecuta `kdeconnect-cli` en el servidor; en Vercel el servidor está en Irlanda y no tiene KDE Connect, así que desde la migración a Supabase la nube solo ofrecía el enlace `tel:`, que en el PC de Ysst no llegaba al móvil (aceptado el aviso de Chrome, tampoco). El PR 9 (dub1, buscador) no tocó esto.
   - **Arreglo:** `herramientas/ayudante-marcar/` — servicio Node sin dependencias en `127.0.0.1:47160` (servicio de usuario systemd, `instalar.sh`). El navegador le pasa el número y él ejecuta `kdeconnect-cli --share`. Clave obligatoria (Bearer, en `~/.config/andrei-leads/ayudante-marcar.env` y en el `localStorage` del navegador), E.164, `execFile`, CORS con `Access-Control-Allow-Private-Network`.

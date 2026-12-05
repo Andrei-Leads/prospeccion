@@ -262,6 +262,46 @@ Chrome pide una vez permiso para acceder a apps de este dispositivo: aceptar.
 Seguridad: solo escucha en 127.0.0.1, exige la clave en cada petición (otra web
 abierta en Chrome no puede hacer sonar el móvil), valida E.164 y usa `execFile`.
 
+## Notas de voz (y escritas) en la ficha
+
+Pestaña **🎙 Notas** de cada lead, con o sin web, y botón **🎙 Nota de voz** en
+la barra de arriba (cambia a la pestaña y empieza a grabar). Tocar para
+empezar, tocar para parar (máximo 5 min). El audio sube en cuanto paras; si
+falla, queda un botón «Reintentar subida». También se pueden escribir.
+
+**Solo tu voz, después de la llamada.** Grabar la llamada necesitaría el
+consentimiento del otro.
+
+La app **no transcribe**: guarda el audio (Opus a 24 kbps, ~180 KB/min) en
+`notas_audio` y deja la nota «pendiente». La transcribe el PC con Whisper
+(`faster-whisper`, modelo `large-v3-turbo`, en la CPU: gratis y sin mandar el
+audio a nadie). La ficha pregunta cada 4 s y pinta el texto en cuanto llega. Si
+el PC está apagado, la nota espera. El texto se puede corregir a mano. El audio
+se borra a los 60 días; el texto se queda.
+
+Instalar el transcriptor (una vez, desde la carpeta del repo, en el PC; hace
+falta `sudo apt install python3-venv` si no está):
+
+```bash
+bash herramientas/transcriptor/instalar.sh
+```
+
+Crea un entorno de Python en `~/.local/share/andrei-leads/transcriptor/`, copia
+la URL de la base de `.env.local` (`SUPABASE_DB_URL_TRANSACTION`) a
+`~/.config/andrei-leads/transcriptor.env` (permisos 600, sin enseñarla) y lo
+deja como servicio de usuario. La primera vez descarga el modelo (~1,6 GB).
+
+| | |
+|---|---|
+| Estado | `systemctl --user status transcriptor` |
+| Registro | `journalctl --user -u transcriptor -f` |
+| Medir la velocidad | `~/.local/share/andrei-leads/transcriptor/venv/bin/python -I ~/.local/share/andrei-leads/transcriptor/transcriptor.py --probar nota.webm` |
+| Modelo más rápido | `TRANSCRIPTOR_MODELO=medium` (o `small`) en el `.env`, y `systemctl --user restart transcriptor` |
+| Desinstalar | `systemctl --user disable --now transcriptor` |
+
+Para Claude: `SELECT creado_at, origen, texto FROM notas WHERE lead_key = '…' ORDER BY creado_at`
+por el conector de Supabase (junto con `interacciones` para los toques).
+
 ## Tres decisiones que conviene conocer
 
 **1. Elegir no guarda.** Pulsar un resultado lo *selecciona* y rellena la fecha

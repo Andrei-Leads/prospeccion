@@ -17,6 +17,17 @@ Solo para leads **con** web. Ysst los pega en Claude Code; hablan con la base po
 
 Están en `.claude/skills/<comando>/SKILL.md`; los encargos de los subagentes van dentro, para editarlos.
 
+# Notas de los leads (4/12/2026)
+
+Cada lead puede tener notas de voz o escritas (tabla `notas`; el audio, aparte, en `notas_audio`). Para resumir un lead, lee sus notas y sus toques por el conector de Supabase:
+
+```sql
+SELECT creado_at, origen, estado, texto FROM notas WHERE lead_key = $1 ORDER BY creado_at;
+SELECT fecha, resultado, notas, proxima_fecha FROM interacciones WHERE lead_key = $1 ORDER BY fecha;
+```
+
+Las de voz en `pendiente` aún no tienen texto (las transcribe el PC de Ysst con Whisper). No leas `notas_audio` salvo que haga falta.
+
 # Diseño de la app (por defecto)
 
 Esta app usa por defecto estas herramientas de diseño. **Si Ysst dice en una tarea que no se usen, no se usan.** Son solo para apps como esta; nunca para las webs de clientes del repo `kit`.
