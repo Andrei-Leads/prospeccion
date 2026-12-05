@@ -24,8 +24,6 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { PanelFotos, PanelHorario, PanelInvestigacion, PanelResenas, REJILLA, Rotulo } from './paneles'
 import { PanelWeb } from './panel-web'
-import { PanelNotas } from './notas'
-import type { Nota } from '@/lib/notas'
 import type { MetricasWeb } from '@/lib/metricas-web'
 import { PUNTO, PanelToque, type Tono } from './toque'
 import {
@@ -173,7 +171,7 @@ function Flecha({
   )
 }
 
-type Pestana = 'investigacion' | 'notas' | 'web' | 'fotos' | 'resenas' | 'horario'
+type Pestana = 'investigacion' | 'web' | 'fotos' | 'resenas' | 'horario'
 type Aviso = { texto: string; tono: Tono; id: number } | null
 
 export function Ficha({
@@ -182,7 +180,6 @@ export function Ficha({
   investigacion,
   webMejorable,
   metricas,
-  notas,
   ticket,
   puesto: puestoDelServidor,
   estadoInicial,
@@ -195,8 +192,6 @@ export function Ficha({
   webMejorable: WebMejorable | null
   /** Velocidad, PageSpeed, emails y captura de su web (`data/metricas-web/`), o null. */
   metricas: MetricasWeb | null
-  /** Notas del lead (voz o escritas). null si la migración 0004 no está aplicada. */
-  notas: Nota[] | null
   /** Ticket del kanban (leads con web): el abierto o el último cerrado, y si se puede crear uno. */
   ticket: { ticket: Ticket | null; puedeCrear: boolean }
   puesto: PuestoEnCola
@@ -219,11 +214,6 @@ export function Ficha({
   // es lo que decide la llamada. Fotos, segunda.
   const [pestana, setPestana] = useState<Pestana>('investigacion')
   const [crudos, setCrudos] = useState(false)
-
-  // Notas: la cuenta de la pestaña la lleva el panel; «🎙 Nota de voz» de la
-  // cabecera cambia `grabarAhora` y el panel empieza a grabar.
-  const [cuentaNotas, setCuentaNotas] = useState(notas?.length ?? 0)
-  const [grabarAhora, setGrabarAhora] = useState(0)
 
   // Arranca con lo que calculó el servidor (mismo HTML en la hidratación) y a
   // partir de ahí se recalcula solo: la ficha puede quedarse abierta media hora
@@ -289,7 +279,6 @@ export function Ficha({
   const conWeb = negocio.tieneWeb || inv?.web.tiene === 'si' || metricas !== null
   const pestanas: { id: Pestana; etiqueta: string; cuenta: string }[] = [
     { id: 'investigacion', etiqueta: '🔍 Investigación', cuenta: inv ? '' : 'sin hacer' },
-    { id: 'notas', etiqueta: '🎙 Notas', cuenta: String(cuentaNotas) },
     ...(conWeb
       ? [
           {
@@ -330,17 +319,6 @@ export function Ficha({
             <span className="rounded-[4px] border border-azul-borde bg-azul-fondo px-2 py-0.5 text-[12px] text-enlace">🌐 con web</span>
           )}
           <span className="flex-1" />
-          <button
-            type="button"
-            onClick={() => {
-              setPestana('notas')
-              setGrabarAhora((n) => n + 1)
-            }}
-            title="Graba una nota de voz para este lead"
-            className="flex h-8 cursor-pointer items-center rounded-[7px] border border-f-linea-2 bg-f-alto px-2.5 text-[13px] font-semibold text-f-tinta hover:bg-f-alto-2"
-          >
-            🎙 Nota de voz
-          </button>
           {/* Kanban de leads con web: «Nuevo ticket» o la etapa del que ya tiene. */}
           <BotonTicket leadKey={negocio.leadKey} ticket={ticket.ticket} puedeCrear={ticket.puedeCrear} />
           {puesto.indice > 0 && <span className="text-[12px] text-f-tenue">← → para moverte por la cola</span>}
@@ -571,16 +549,6 @@ export function Ficha({
                   alternarCrudos={() => setCrudos((c) => !c)}
                 />
               )}
-              {/* Siempre montada (oculta si no toca): así una grabación no se corta al cambiar de pestaña. */}
-              <div className={pestana === 'notas' ? '' : 'hidden'}>
-                <PanelNotas
-                  leadKey={negocio.leadKey}
-                  notasIniciales={notas}
-                  avisar={avisar}
-                  grabarAhora={grabarAhora}
-                  onCuenta={setCuentaNotas}
-                />
-              </div>
               {pestana === 'web' && <PanelWeb metricas={metricas} leadKey={negocio.leadKey} />}
               {pestana === 'fotos' && <PanelFotos fotos={negocio.fotos} leadKey={negocio.leadKey} fichaGoogle={negocio.fichaGoogle} appLocal={negocio.appLocal} />}
               {pestana === 'resenas' && <PanelResenas resenas={negocio.resenas} nota={nota} nResenas={negocio.nResenas} />}

@@ -2,6 +2,10 @@
 
 > Lo relevante que cambia o se decide en Prospección, con fecha. Lo más nuevo, arriba. Cada sesión añade aquí sus cambios y decisiones; el estado actual resumido está en [`contexto.md`](contexto.md).
 
+## 5/12/2026
+
+- **Decisión — fuera las notas de voz de la app** (Ysst, tras probarla: prefiere el chat). Se quitan la pestaña «🎙 Notas», el botón, las rutas `/api/notas` y `herramientas/transcriptor/` (revert del PR 14). **Flujo nuevo:** Ysst pega el lead (id, nombre o teléfono) en un chat de Claude, graba un audio desde la web de Claude y Claude guarda el resumen en `notas` por el conector de Supabase (instrucciones en `CLAUDE.md`). Las tablas `notas` y `notas_audio` siguen en Supabase (migración 0004 aplicada el 5/12).
+
 ## 4/12/2026
 
 - **Cambio — notas de voz (y escritas) en la ficha de cada lead** (petición de Ysst: dejar registro de 50 llamadas al día y que Claude lo pueda resumir; OK de Ysst a Whisper en el PC, nada de pago):

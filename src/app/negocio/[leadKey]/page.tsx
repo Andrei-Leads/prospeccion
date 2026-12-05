@@ -14,8 +14,6 @@ import { getMetricas } from '@/lib/metricas-web-disco'
 import { hayUsuario } from '@/lib/supabase/servidor'
 // Su ticket del kanban (solo leads con web): para el botón «Nuevo ticket».
 import { situacionTicketDeLead } from '@/lib/tickets-db'
-// Notas de voz o escritas (migración 0004).
-import { getNotas } from '@/lib/notas'
 
 export const dynamic = 'force-dynamic'
 
@@ -47,12 +45,6 @@ export default async function PaginaNegocio({
     console.error('[negocio] ticket del lead:', e)
     return null
   })
-  // Aisladas, como el ticket: si la tabla no existe aún o falla, la ficha sale
-  // igual y la pestaña lo dice.
-  const notasPedidas = getNotas(clave).catch((e: unknown) => {
-    console.error('[negocio] notas del lead:', e)
-    return null
-  })
   const negocio = await getNegocio(clave)
   if (!negocio) notFound()
 
@@ -67,10 +59,9 @@ export default async function PaginaNegocio({
   // `?nicho=` acota la cola al oficio que se está trabajando hoy y `?orden=`
   // la reordena igual que la lista, para que «el siguiente» sea siempre la
   // fila de debajo de la que acabas de pinchar.
-  const [[historico, puesto, investigacion, webMejorable, metricas], ticket, notas] = await Promise.all([
+  const [[historico, puesto, investigacion, webMejorable, metricas], ticket] = await Promise.all([
     deLaCola,
     ticketDelLead,
-    notasPedidas,
   ])
 
   // El estado de apertura se calcula aquí para el primer pintado y se vuelve a
@@ -86,7 +77,6 @@ export default async function PaginaNegocio({
       investigacion={investigacion}
       webMejorable={webMejorable}
       metricas={metricas}
-      notas={notas}
       ticket={ticket}
       puesto={puesto}
       estadoInicial={estadoHorario(negocio.horario)}
