@@ -51,7 +51,7 @@ Por defecto (reversibles): alerta solo en la app; Claude solo redacta el email y
 
 ## Notas de voz en la ficha (4/12/2026, PR sin fusionar)
 
-Pestaña «🎙 Notas» en todas las fichas (con y sin web): notas de voz o escritas que se quedan en el lead. La transcripción es gratis y local: Whisper (`large-v3-turbo`) en el PC de Ysst (`herramientas/transcriptor/`); con el PC apagado, las notas esperan en «pendiente». Audio en `notas_audio` 60 días; texto para siempre. Migración `20261204000000_notas.sql` **sin aplicar**. Claude lee `notas` + `interacciones` para resumir un lead (consulta en `CLAUDE.md`). Solo la voz de Ysst: nunca grabar la llamada.
+Pestaña «🎙 Notas» en todas las fichas (con y sin web): notas de voz o escritas que se quedan en el lead. La transcripción es gratis y local: Whisper (`large-v3-turbo`) en el PC de Ysst (`herramientas/transcriptor/`); con el PC apagado, las notas esperan en «pendiente». Audio en `notas_audio` 60 días; texto para siempre. Migración `20261204000000_notas.sql` **aplicada** (5/12/2026). Claude lee `notas` + `interacciones` para resumir un lead (consulta en `CLAUDE.md`). Solo la voz de Ysst: nunca grabar la llamada.
 
 ## Diseño de la app
 

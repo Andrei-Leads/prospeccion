@@ -1,4 +1,4 @@
--- 0004 · Notas de los leads, escritas o de voz (04/12/2026)
+-- 0004 · Notas de los leads, escritas o de voz (04/12/2026; aplicada el 05/12/2026)
 --
 -- Para cualquier lead (con o sin web). Ysst graba una nota de voz en la ficha
 -- (o la escribe) y queda guardada en el lead. Las de voz se transcriben gratis
