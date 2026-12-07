@@ -219,6 +219,31 @@ export type Ticket = {
   emailEnviadoAt: string | null
   version: number
   avisoVisto: boolean
+  /** Email de contacto del negocio (0005, 07/12/2026). Lo rellena `/analizar-web`; Ysst lo corrige. */
+  emailContacto: string | null
+  emailEstado: EstadoEmail | null
+  emailFuente: string | null
+  emailActualizadoAt: string | null
+}
+
+/** Mismos estados que `/analizar-web` y `guardar_email_contacto`. */
+export type EstadoEmail = 'apto' | 'sin_email' | 'en_robinson' | 'sin_consultar'
+
+export const ETIQUETA_ESTADO_EMAIL: Record<EstadoEmail, string> = {
+  apto: 'Listo para enviar',
+  sin_email: 'Sin email: toca llamar',
+  en_robinson: 'En la Lista Robinson: no se envía',
+  sin_consultar: 'Robinson sin comprobar',
+}
+
+const RE_EMAIL_CONTACTO = /^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i
+
+/** Email que escribe Ysst a mano: vacío = sin email. null si no tiene forma de email. */
+export function normalizarEmailContacto(v: unknown): { email: string | null } | null {
+  if (typeof v !== 'string') return null
+  const e = v.trim().toLowerCase()
+  if (e === '') return { email: null }
+  return e.length <= 254 && RE_EMAIL_CONTACTO.test(e) ? { email: e } : null
 }
 
 export type LeadDelTicket = {

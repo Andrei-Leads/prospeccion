@@ -51,6 +51,10 @@ function aTicket(f: FilaCruda): Ticket {
     emailEnviadoAt: iso(f.email_enviado_at),
     version: Number(f.version),
     avisoVisto: Boolean(f.aviso_visto),
+    emailContacto: (f.email_contacto as string | null) ?? null,
+    emailEstado: (f.email_estado as Ticket['emailEstado']) ?? null,
+    emailFuente: (f.email_fuente as string | null) ?? null,
+    emailActualizadoAt: iso(f.email_actualizado_at),
   }
 }
 
@@ -263,6 +267,20 @@ export async function pasarALlamar(): Promise<number> {
 export async function crearTarea(id: number, tipo: TipoTarea): Promise<TareaResumen> {
   const [f] = await consulta<FilaCruda>('SELECT * FROM crear_tarea($1, $2)', [id, tipo])
   return aTarea(f)!
+}
+
+/**
+ * Email de contacto escrito a mano por Ysst (0005). Queda `sin_consultar`
+ * (Robinson se mira otra vez) o `sin_email` si lo deja vacío. No sube la versión.
+ */
+export async function guardarEmailContacto(id: number, email: string | null): Promise<Ticket> {
+  const [f] = await consulta<FilaCruda>(`SELECT * FROM guardar_email_contacto($1, $2, $3, $4, 'ysst')`, [
+    id,
+    email,
+    email ? 'sin_consultar' : 'sin_email',
+    'escrito a mano en la app',
+  ])
+  return aTicket(f)
 }
 
 // ───────────────────────── Email editado por Ysst (3/12/2026) ─────────────────────────

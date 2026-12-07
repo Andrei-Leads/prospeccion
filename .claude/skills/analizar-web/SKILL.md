@@ -7,6 +7,8 @@ disable-model-invocation: true
 
 # /analizar-web <lead_key>
 
+> **v3.2 (7/12/2026):** el email de contacto se guarda también en el ticket (`guardar_email_contacto`, paso 6): quien envía el email lo lee de `tickets.email_contacto`.
+>
 > **v3.1 (3/12/2026):** paso 3a.5: email de contacto (con MX comprobado) y consulta a la Lista Robinson con `robinson.mjs`; el borrador lleva el «Para:» o un aviso de no enviar.
 >
 > **v3 (3/12/2026):** el email copia el estilo de Ysst: lee `estilo-emails.md` y los últimos borradores que Ysst reescribió en la app (paso 5), y cada 5 ediciones propone actualizar el estilo (paso 8).
@@ -42,7 +44,7 @@ Ysst revisa el borrador, lo envía **desde su propio correo** y pulsa «Marcar c
 ## Cómo se habla con la base
 
 - Siempre por el **conector de Supabase** (`execute_sql`), proyecto **`drhqambskwkogfgnntiq`**. Las sesiones en la nube no pueden usar `psql` ni conectar por TCP; no lo intentes, ni con las variables de entorno que haya.
-- Cada `execute_sql` es su propia transacción. Los cambios de etapa los hacen las funciones (`tomar_tarea`, `terminar_tarea`): nunca un `update` a mano sobre `tickets`, `tareas_claude`, `informes` ni `leads`.
+- Cada `execute_sql` es su propia transacción. Los cambios de etapa los hacen las funciones (`tomar_tarea`, `terminar_tarea`) y el email de contacto, `guardar_email_contacto` (migración `20261207000000_tickets_email_contacto.sql`): nunca un `update` a mano sobre `tickets`, `tareas_claude`, `informes` ni `leads`.
 - **Valida el `lead_key`** antes de usarlo en SQL: debe cumplir `^[A-Za-z0-9][A-Za-z0-9_-]{0,199}$`. Si no, para y díselo a Ysst.
 - **Textos largos** (informes): con comillas de dólar con etiqueta, `$md$ … $md$`, y el JSON con `$json$ … $json$::jsonb`. Antes, comprueba que el texto no contiene `$md$` ni `$json$`; si los contiene, usa otra etiqueta.
 - **Actor:** `claude:${CLAUDE_SESSION_ID}`. Si ves `${CLAUDE_SESSION_ID}` sin sustituir, usa `claude:analizar-<AAAAMMDD-HHMM>-<6 letras o números al azar>`. Debe cumplir `^claude:[A-Za-z0-9_.:-]{1,200}$`. Usa el mismo en toda la sesión.
@@ -321,7 +323,7 @@ select id, version from public.guardar_informe(
 
 ```json
 {
-  "skill": "analizar-web", "version_skill": "v3.1",
+  "skill": "analizar-web", "version_skill": "v3.2",
   "url": "...", "fecha": "AAAA-MM-DD",
   "mejoras": [{"titulo": "...", "evidencia": "...", "por_que": "...", "prioridad": 1}],
   "frase_email": "...",
@@ -348,9 +350,16 @@ select id, version from public.guardar_informe(
 }
 ```
 
-`datos` del email: `{"para": "<email o null>", "estado_email": "apto|sin_email|en_robinson|sin_consultar", "robinson_valida_hasta": "AAAA-MM-DD", "asunto": "...", "mejoras_usadas": [1, 2], "ejemplos_estilo": <cuántos pares de Ysst leíste>, "skill": "analizar-web", "version_skill": "v3.1"}`.
+`datos` del email: `{"para": "<email o null>", "estado_email": "apto|sin_email|en_robinson|sin_consultar", "robinson_valida_hasta": "AAAA-MM-DD", "asunto": "...", "mejoras_usadas": [1, 2], "ejemplos_estilo": <cuántos pares de Ysst leíste>, "skill": "analizar-web", "version_skill": "v3.2"}`.
 
 Los campos que no se pudieron comprobar van a `null` y a `sin_comprobar`; nunca un valor inventado.
+
+Y, en la misma tanda, el **email de contacto en el ticket** (el mismo que `datos.email_contacto`; con `sin_email`, el email va `null`):
+
+```sql
+select email_contacto, email_estado from public.guardar_email_contacto(
+  <ticket_id>, <'email' o null>, '<apto|sin_email|en_robinson|sin_consultar>', '<URL de la fuente>', '<actor>');
+```
 
 Un `TK003` o `TK007` aquí significa que el lead pasó a «no llamar» o el ticket se cerró mientras trabajabas: libera la tarea y para. **No reintentes.**
 

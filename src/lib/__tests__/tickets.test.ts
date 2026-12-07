@@ -11,6 +11,7 @@ import assert from 'node:assert/strict'
 import {
   CIERRES_TABLERO,
   componerEmailMd,
+  normalizarEmailContacto,
   partesEmail,
   validarEdicionEmail,
   COLUMNAS,
@@ -183,4 +184,13 @@ test('validarEdicionEmail: limpia, rechaza vacíos, sin cambios y asunto en vari
   assert.equal(validarEdicionEmail({ asunto: 'a\nb', cuerpo: 'x', base: 1 }, anterior).ok, false)
   assert.equal(validarEdicionEmail({ asunto: 'a', cuerpo: 'x', base: 0 }, anterior).ok, false)
   assert.equal(validarEdicionEmail({ asunto: 'a', cuerpo: 'x'.repeat(5001), base: 1 }, null).ok, false)
+})
+
+test('email de contacto escrito a mano: minúsculas, vacío = sin email, basura rechazada', () => {
+  assert.deepEqual(normalizarEmailContacto('  Hola@VHelaluminio.com '), { email: 'hola@vhelaluminio.com' })
+  assert.deepEqual(normalizarEmailContacto('   '), { email: null })
+  assert.equal(normalizarEmailContacto('no es un email'), null)
+  assert.equal(normalizarEmailContacto('a@b'), null)
+  assert.equal(normalizarEmailContacto(42), null)
+  assert.equal(normalizarEmailContacto(`${'a'.repeat(250)}@b.es`), null)
 })

@@ -2,7 +2,7 @@
 
 /**
  * Detalle de un ticket. De arriba abajo, en el orden en que se usa:
- *   1. Quién es (nombre, web, teléfono, enlace a la ficha).
+ *   1. Quién es (nombre, web, teléfono, email de contacto, enlace a la ficha).
  *   2. «Ahora»: lo único que hay que hacer en esta etapa (copiar el comando
  *      para Claude, copiar y marcar el email, llamar…).
  *   3. Los movimientos que hace Ysst a mano. Los cierres (no interesado,
@@ -17,11 +17,12 @@ import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
-import { CheckIcon, ChevronRightIcon, CopyIcon, ExternalLinkIcon, PencilIcon, PhoneIcon, TriangleAlertIcon } from 'lucide-react'
+import { CheckIcon, ChevronRightIcon, CopyIcon, ExternalLinkIcon, MailIcon, PencilIcon, PhoneIcon, TriangleAlertIcon } from 'lucide-react'
 import {
   diaLlamar,
   diaMadrid,
   estaAbierta,
+  ETIQUETA_ESTADO_EMAIL,
   ETIQUETA_ESTADO_TAREA,
   ETIQUETA_INFORME,
   ETIQUETA_TAREA,
@@ -168,6 +169,7 @@ export function DetalleTicket({ ticket: t, ahora }: { ticket: Detalle; ahora: st
                 Ficha del lead
               </Link>
             </div>
+            <EmailContacto t={t} refrescar={refrescar} />
           </section>
 
           {/* ------------------------------------------------ Ahora */}
@@ -186,6 +188,123 @@ export function DetalleTicket({ ticket: t, ahora }: { ticket: Detalle; ahora: st
         </aside>
       </div>
     </main>
+  )
+}
+
+/* ================================================================ Email de contacto */
+
+const TONO_ESTADO_EMAIL: Record<NonNullable<Detalle['emailEstado']>, string> = {
+  apto: 'text-verde-tinta',
+  sin_email: 'text-rojo-tinta',
+  en_robinson: 'text-rojo-tinta',
+  sin_consultar: 'text-ambar',
+}
+
+/**
+ * Email del negocio guardado en el ticket (0005, 07/12/2026). Lo rellena
+ * `/analizar-web`; aquí se ve, se copia y se corrige a mano. Corregirlo lo deja
+ * «Robinson sin comprobar».
+ */
+function EmailContacto({ t, refrescar }: { t: Detalle; refrescar: Refrescar }) {
+  const [editando, setEditando] = useState(false)
+  const [valor, setValor] = useState(t.emailContacto ?? '')
+  const [guardando, setGuardando] = useState(false)
+  const abierto = estaAbierta(t.etapa)
+
+  async function copiar() {
+    if (!t.emailContacto) return
+    if (await copiarTexto(t.emailContacto)) toast.success('Email copiado')
+    else toast.error('No se pudo copiar', { description: 'Selecciona el texto y cópialo a mano.' })
+  }
+
+  async function guardar(e: React.FormEvent) {
+    e.preventDefault()
+    setGuardando(true)
+    const r = await postApi(`/api/tickets/${t.id}/email-contacto`, { email: valor })
+    setGuardando(false)
+    if (!r.ok) return avisarError(r, refrescar)
+    toast.success(valor.trim() ? 'Email guardado' : 'Email quitado', {
+      description: valor.trim() ? 'Comprueba la Lista Robinson antes de enviar.' : undefined,
+    })
+    setEditando(false)
+    refrescar()
+  }
+
+  if (editando)
+    return (
+      <form onSubmit={guardar} className="mt-1 flex flex-wrap items-center gap-2">
+        <label className="sr-only" htmlFor="email-contacto">
+          Email de contacto
+        </label>
+        <Input
+          id="email-contacto"
+          type="email"
+          inputMode="email"
+          autoComplete="off"
+          value={valor}
+          onChange={(e) => setValor(e.target.value)}
+          maxLength={254}
+          placeholder="nombre@negocio.com (vacío = sin email)"
+          className={`${MONO} h-9 w-full max-w-[22rem] bg-lienzo text-base sm:text-sm`}
+        />
+        <Button type="button" variant="outline" className="h-9" onClick={() => setEditando(false)} disabled={guardando}>
+          Cancelar
+        </Button>
+        <Button type="submit" className="h-9" disabled={guardando || valor.trim() === (t.emailContacto ?? '')}>
+          <CheckIcon aria-hidden />
+          {guardando ? 'Guardando…' : 'Guardar'}
+        </Button>
+      </form>
+    )
+
+  return (
+    <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1.5">
+      {t.emailContacto ? (
+        <button
+          type="button"
+          onClick={copiar}
+          title="Copiar el email"
+          className={`${MONO} inline-flex h-9 max-w-full items-center gap-1.5 rounded-[6px] border border-borde-fuerte px-3 text-[13px] text-tinta-2 hover:border-tenue-2`}
+        >
+          <MailIcon aria-hidden className="size-3.5 flex-none" />
+          <span className="truncate">{t.emailContacto}</span>
+          <CopyIcon aria-hidden className="size-3.5 flex-none text-apagado" />
+        </button>
+      ) : (
+        <span className="inline-flex h-9 items-center gap-1.5 text-[13px] text-apagado">
+          <MailIcon aria-hidden className="size-3.5" />
+          {t.emailEstado ? 'Sin email' : 'Email aún sin buscar'}
+        </span>
+      )}
+      {t.emailEstado && (
+        <span className={cn('text-[12.5px]', TONO_ESTADO_EMAIL[t.emailEstado])}>{ETIQUETA_ESTADO_EMAIL[t.emailEstado]}</span>
+      )}
+      {t.emailFuente && /^https?:\/\//.test(t.emailFuente) ? (
+        <a
+          href={t.emailFuente}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-[12.5px] text-tenue-2 underline-offset-2 hover:underline"
+        >
+          fuente
+        </a>
+      ) : t.emailFuente ? (
+        <span className="text-[12.5px] text-tenue-2">{t.emailFuente}</span>
+      ) : null}
+      {abierto && (
+        <Button
+          variant="ghost"
+          className="h-8 px-2 text-[12.5px]"
+          onClick={() => {
+            setValor(t.emailContacto ?? '')
+            setEditando(true)
+          }}
+        >
+          <PencilIcon aria-hidden />
+          {t.emailContacto ? 'Cambiar' : 'Añadir'}
+        </Button>
+      )}
+    </div>
   )
 }
 
