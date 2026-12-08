@@ -2,6 +2,15 @@
 
 > Lo relevante que cambia o se decide en Prospección, con fecha. Lo más nuevo, arriba. Cada sesión añade aquí sus cambios y decisiones; el estado actual resumido está en [`contexto.md`](contexto.md).
 
+## 7/12/2026
+
+- **Cambio — email de contacto en el ticket** (Ysst: al enviar los emails desde el chat, Claude no encontraba la dirección de Tecnoterrazas, VH y Milímetro; opción elegida por Ysst: «columna en el ticket»):
+  - **Causa:** `leads.emails` está vacío en toda la base (el scraper no lo trae) y la dirección que encuentra `/analizar-web` (v3.1+) solo vivía en `informes.datos -> 'email_contacto'` del brief. Los tickets 1–8 se analizaron antes de la v3.1.
+  - **Migración `20261207000000_tickets_email_contacto.sql` (aplicada en Supabase el 7/12/2026, OK de Ysst en la tarjeta):** columnas `email_contacto`, `email_estado` (apto / sin_email / en_robinson / sin_consultar), `email_fuente`, `email_actualizado_at/_por` en `tickets` y función `guardar_email_contacto`. Solo añade; no sube `version`. Nombre, teléfono y web no se copian: se leen del lead por `lead_key`.
+  - **`/analizar-web` v3.2:** guarda el email también en el ticket (paso 6). Quien envía el email lo lee de `tickets.email_contacto`.
+  - **App:** el email sale bajo el nombre del negocio en `/tickets/[id]` (copiar, estado, fuente, «Cambiar»/«Añadir»); ruta `POST /api/tickets/[id]/email-contacto`. Lo escrito a mano queda «Robinson sin comprobar».
+  - **Relleno:** tickets 1, 2, 3, 5, 6, 7, 8 y 9 con el email de su web (todos `sin_consultar`: Robinson sin mirar).
+
 ## 5/12/2026
 
 - **Decisión — fuera las notas de voz de la app** (Ysst, tras probarla: prefiere el chat). Se quitan la pestaña «🎙 Notas», el botón, las rutas `/api/notas` y `herramientas/transcriptor/` (revert del PR 14). **Flujo nuevo:** Ysst pega el lead (id, nombre o teléfono) en un chat de Claude, graba un audio desde la web de Claude y Claude guarda el resumen en `notas` por el conector de Supabase (instrucciones en `CLAUDE.md`). Las tablas `notas` y `notas_audio` siguen en Supabase (migración 0004 aplicada el 5/12).
