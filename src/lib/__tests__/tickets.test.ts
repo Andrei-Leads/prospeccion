@@ -13,6 +13,8 @@ import {
   componerEmailMd,
   normalizarEmailContacto,
   partesEmail,
+  tieneLineaDeBaja,
+  textoParaEnviar,
   validarEdicionEmail,
   COLUMNAS,
   destinosLibres,
@@ -193,4 +195,17 @@ test('email de contacto escrito a mano: minúsculas, vacío = sin email, basura 
   assert.equal(normalizarEmailContacto('a@b'), null)
   assert.equal(normalizarEmailContacto(42), null)
   assert.equal(normalizarEmailContacto(`${'a'.repeat(250)}@b.es`), null)
+})
+
+test('enviar desde la app: exige la línea de baja, la reconoce con o sin tilde', () => {
+  assert.equal(tieneLineaDeBaja('Hola\n\nSi no te interesa, contesta «no» y no volveré a escribirte.'), true)
+  assert.equal(tieneLineaDeBaja('Si no te interesa, contéstame «NO» y no te vuelvo a escribir'), true)
+  assert.equal(tieneLineaDeBaja('Si no te interesa, contestame "no".'), true)
+  assert.equal(tieneLineaDeBaja('Un saludo,\nAndrei'), false)
+  assert.equal(tieneLineaDeBaja('Contesta noviembre'), false)
+})
+
+test('enviar desde la app: el texto sale tal cual, sin corregir', () => {
+  const cuerpo = 'Te viene bien el algún día por la tarde?\r\n\r\n—\r\nAndrei'
+  assert.equal(textoParaEnviar(cuerpo), 'Te viene bien el algún día por la tarde?\n\n—\nAndrei\n')
 })

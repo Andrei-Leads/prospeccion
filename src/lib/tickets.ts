@@ -420,6 +420,20 @@ export function partesEmail(i: Pick<Informe, 'contenidoMd' | 'datos'>): { asunto
   return { asunto, cuerpo }
 }
 
+/**
+ * ¿El email lleva la línea de baja («contesta "no"…»)? Sin ella, la app no lo
+ * envía (08/12/2026): la API de Zoho no añade la firma, y la baja es
+ * obligatoria en cada email de prospección.
+ */
+export function tieneLineaDeBaja(cuerpo: string): boolean {
+  return /cont[eé]st(a|ame)\s*[«"“']?\s*no\b/i.test(cuerpo)
+}
+
+/** El texto plano que sale por Zoho: el borrador tal cual, con saltos de línea \n. */
+export function textoParaEnviar(cuerpo: string): string {
+  return cuerpo.replace(/\r\n/g, '\n').trim() + '\n'
+}
+
 /** Mismo formato que escribe la skill: `**Asunto:** …`, línea en blanco y cuerpo. */
 export function componerEmailMd(asunto: string, cuerpo: string): string {
   return `**Asunto:** ${asunto.trim()}\n\n${cuerpo.trim()}\n`

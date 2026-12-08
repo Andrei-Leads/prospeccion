@@ -17,7 +17,7 @@ import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
-import { CheckIcon, ChevronRightIcon, CopyIcon, ExternalLinkIcon, MailIcon, PencilIcon, PhoneIcon, TriangleAlertIcon } from 'lucide-react'
+import { CheckIcon, ChevronRightIcon, CopyIcon, ExternalLinkIcon, MailIcon, PencilIcon, PhoneIcon, SendIcon, TriangleAlertIcon } from 'lucide-react'
 import {
   diaLlamar,
   diaMadrid,
@@ -31,6 +31,7 @@ import {
   LIMITES_EMAIL,
   movimientosManuales,
   partesEmail,
+  tieneLineaDeBaja,
   TIPOS_INFORME,
   type DetalleTicket as Detalle,
   type Etapa,
@@ -610,7 +611,8 @@ function PanelEmail({ t, refrescar }: { t: Detalle; refrescar: Refrescar }) {
   return (
     <Panel titulo="Ahora: enviar el email">
       <p className="m-0 text-[13.5px] text-pretty text-tenue">
-        Revísalo, rellena tus datos y envíalo desde tu correo. Sin enlaces a ninguna web. Después, «Marcar como enviado».
+        Revísalo y pulsa «Enviar»: sale desde andrei@andreileads.com tal cual lo ves. Sin enlaces a ninguna web. Si lo
+        envías tú desde Zoho, pulsa después «Marcar como enviado».
       </p>
       <div className="flex flex-col overflow-hidden rounded-[6px] border border-borde-suave bg-lienzo">
         {asunto && (
@@ -642,12 +644,138 @@ function PanelEmail({ t, refrescar }: { t: Detalle; refrescar: Refrescar }) {
           <PencilIcon aria-hidden />
           Editar
         </Button>
-        <Button className="h-10 w-full sm:ml-auto sm:h-9 sm:w-auto" onClick={marcar} disabled={enviando}>
+        <Button variant="outline" className="h-9 sm:ml-auto" onClick={marcar} disabled={enviando}>
           <CheckIcon aria-hidden />
           {enviando ? 'Guardando…' : 'Marcar como enviado'}
         </Button>
+        <EnviarEmail t={t} email={email} asunto={asunto} cuerpo={cuerpo} refrescar={refrescar} />
       </div>
     </Panel>
+  )
+}
+
+/**
+ * «Enviar» (08/12/2026): ventana de confirmación con el destinatario y el
+ * email tal cual, y la casilla de la Lista Robinson (la base no la consulta).
+ * El servidor lo envía por Zoho y mueve el ticket a «Email enviado».
+ */
+function EnviarEmail({
+  t,
+  email,
+  asunto,
+  cuerpo,
+  refrescar,
+}: {
+  t: Detalle
+  email: Informe
+  asunto: string | null
+  cuerpo: string
+  refrescar: Refrescar
+}) {
+  const [abierto, setAbierto] = useState(false)
+  const [robinson, setRobinson] = useState(false)
+  const [enviando, setEnviando] = useState(false)
+
+  const pideRobinson = t.emailEstado !== 'apto'
+  const bloqueo = !t.emailContacto
+    ? 'Añade arriba el email de contacto.'
+    : t.emailEstado === 'en_robinson'
+      ? 'Este email está en la Lista Robinson.'
+      : !asunto?.trim()
+        ? 'El email no tiene asunto: edítalo.'
+        : !tieneLineaDeBaja(cuerpo)
+          ? 'Falta la línea de baja («contesta «no»…»): edítalo.'
+          : null
+
+  async function enviar() {
+    setEnviando(true)
+    const r = await postApi(`/api/tickets/${t.id}/enviar-email`, {
+      version: t.version,
+      versionEmail: email.version,
+      robinson,
+    })
+    setEnviando(false)
+    if (!r.ok) {
+      setAbierto(false)
+      if (/SÍ se envió/.test(r.error)) {
+        toast.warning('Enviado, pero sin mover el ticket', { description: r.error, duration: 20_000 })
+        return
+      }
+      return avisarError(r, refrescar)
+    }
+    setAbierto(false)
+    toast.success(`Email enviado a ${t.emailContacto}`, {
+      description: 'Si no contesta en 2 días laborables, el ticket pasa solo a «Llamar».',
+    })
+    refrescar()
+  }
+
+  return (
+    <AlertDialog
+      open={abierto}
+      onOpenChange={(v) => {
+        if (enviando) return
+        setAbierto(v)
+        if (v) setRobinson(false)
+      }}
+    >
+      <AlertDialogTrigger
+        disabled={Boolean(bloqueo)}
+        title={bloqueo ?? undefined}
+        render={<Button className="h-10 w-full sm:h-9 sm:w-auto" />}
+      >
+        <SendIcon aria-hidden />
+        Enviar
+      </AlertDialogTrigger>
+      {bloqueo && <p className="m-0 w-full text-right text-[12.5px] text-rojo-tinta">{bloqueo}</p>}
+      <AlertDialogContent className="sm:max-w-xl">
+        <AlertDialogHeader>
+          <AlertDialogTitle>¿Enviar este email?</AlertDialogTitle>
+          <AlertDialogDescription>
+            Sale ahora desde Andrei · Andrei Leads &lt;andrei@andreileads.com&gt;, tal cual. No se puede deshacer.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <div className="flex flex-col overflow-hidden rounded-[6px] border border-borde-suave bg-lienzo text-left">
+          <div className="flex items-baseline gap-2 border-b border-borde-suave px-3 py-2">
+            <span className="text-[12px] text-apagado">Para</span>
+            <span className="min-w-0 flex-1 truncate text-[14px] font-medium text-tinta">{t.emailContacto}</span>
+          </div>
+          <div className="flex items-baseline gap-2 border-b border-borde-suave px-3 py-2">
+            <span className="text-[12px] text-apagado">Asunto</span>
+            <span className="min-w-0 flex-1 text-[14px] text-tinta">{asunto}</span>
+          </div>
+          <div className="max-h-[38vh] overflow-y-auto px-3 py-2.5 text-[13.5px] leading-relaxed whitespace-pre-wrap text-tinta-2">
+            {cuerpo}
+          </div>
+        </div>
+        {pideRobinson ? (
+          <label className="flex items-start gap-2.5 text-left text-[13.5px] text-tinta-2">
+            <input
+              type="checkbox"
+              checked={robinson}
+              onChange={(e) => setRobinson(e.target.checked)}
+              className="mt-0.5 size-4 shrink-0 accent-current"
+            />
+            <span>
+              He comprobado este email en la{' '}
+              <a href="https://www.listarobinson.es/" target="_blank" rel="noreferrer" className="underline">
+                Lista Robinson
+              </a>{' '}
+              y no está.
+            </span>
+          </label>
+        ) : (
+          <p className="m-0 text-left text-[13px] text-verde-tinta">Lista Robinson ya comprobada.</p>
+        )}
+        <AlertDialogFooter>
+          <AlertDialogCancel disabled={enviando}>Cancelar</AlertDialogCancel>
+          <AlertDialogAction onClick={enviar} disabled={enviando || (pideRobinson && !robinson)}>
+            <SendIcon aria-hidden />
+            {enviando ? 'Enviando…' : 'Enviar ahora'}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   )
 }
 

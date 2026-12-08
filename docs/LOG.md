@@ -2,6 +2,17 @@
 
 > Lo relevante que cambia o se decide en Prospección, con fecha. Lo más nuevo, arriba. Cada sesión añade aquí sus cambios y decisiones; el estado actual resumido está en [`contexto.md`](contexto.md).
 
+## 8/12/2026
+
+- **Cambio — botón «Enviar» en la página del ticket** (Ysst: enviar el email desde donde lo edita, sin volver al chat; plan explicado y aprobado por Ysst antes de construir):
+  - **Cómo:** `POST /api/tickets/[id]/enviar-email` con la fila del ticket bloqueada (`FOR UPDATE NOWAIT`): comprueba versión, etapa «Web analizada», «no llamar», email de contacto, Robinson, asunto y línea de baja; envía por la API de Zoho Mail (`src/lib/zoho.ts`, desde «Andrei · Andrei Leads <andrei@andreileads.com>», cuenta 8727552000000002002, texto plano, sin correcciones) y mueve el ticket a «Email enviado» en la misma transacción. Si Zoho falla, nada cambia; si Zoho envía y el movimiento falla, avisa de pulsar «Marcar como enviado» (nunca envía dos veces).
+  - **Robinson:** la base no lo consulta; si el email no está `apto`, la ventana pide marcar «He comprobado este email en la Lista Robinson» y se guarda como `apto`. `en_robinson` bloquea el botón.
+  - **Firma:** la API de Zoho no añade la firma; el borrador lleva la suya, y sin la línea de baja («contesta «no»…») no se envía.
+  - **Migración `20261208000000_tickets_email_desde_app.sql` (aplicada en Supabase el 8/12/2026, OK de Ysst):** solo añade `registrar_email_enviado` (como `marcar_email_enviado`, con nota en el historial).
+  - **Claves:** `ZOHO_CLIENT_ID`, `ZOHO_CLIENT_SECRET`, `ZOHO_REFRESH_TOKEN` en Vercel (Self Client en api-console.zoho.eu, permiso `ZohoMail.messages.CREATE`) y en Bitwarden. Sin ellas, el botón responde que falta configurarlo.
+  - «Marcar como enviado» se queda para los emails enviados a mano desde Zoho.
+  - Probado: tipos, lint, build, pruebas unitarias y la transacción contra un Postgres 16 local con un Zoho falso (Robinson, versión vieja, Zoho caído, doble clic → un solo envío, enviado sin marcar). **Sin probar:** el envío real por Zoho y la ventana en el navegador (el login no se salta en local).
+
 ## 7/12/2026
 
 - **Cambio — email de contacto en el ticket** (Ysst: al enviar los emails desde el chat, Claude no encontraba la dirección de Tecnoterrazas, VH y Milímetro; opción elegida por Ysst: «columna en el ticket»):
