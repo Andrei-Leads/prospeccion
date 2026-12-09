@@ -131,3 +131,21 @@ export function ordenable(
 ): Ordenable {
   return { nota, nResenas, horario: estadoHorario(horas) }
 }
+
+/**
+ * «Abiertos primero» (`?orden=abierto`) es, para Ysst, «solo los abiertos»: se
+ * trabaja un oficio llamando a quien coge el teléfono AHORA. Con ese orden, las
+ * flechas y «guardar y siguiente» de la ficha saltan los que no están abiertos
+ * (Ysst, 9/12/2026). La lista sigue enseñándolos todos, abajo.
+ */
+export const soloAbiertos = (orden: Orden): boolean => orden?.campo === 'abierto' && orden.desc
+
+/** Abierto ahora mismo (también «cierra pronto» y 24 h). */
+export const estaAbierto = (h: EstadoHorario): boolean =>
+  h.estado === 'abierto' || h.estado === 'cierra_pronto' || h.estado === 'abierto_24h'
+
+/** El primero, desde `i` hacia `paso`, que cumple `vale`; null si no queda ninguno. */
+export function vecino<T>(filas: T[], i: number, paso: 1 | -1, vale: (f: T) => boolean): T | null {
+  for (let j = i + paso; j >= 0 && j < filas.length; j += paso) if (vale(filas[j])) return filas[j]
+  return null
+}

@@ -3,7 +3,8 @@
  * siempre) y leads CON web (rediseño, pitch de «te he mejorado la web»).
  * Pedido por Ysst el 25/11/2026.
  *
- * 🔴 `sin_web` sigue saliendo de la vista `cola_llamadas`, sin tocar nada.
+ * 🔴 `sin_web` sigue saliendo de la vista `cola_llamadas` (sin tocar el
+ *    esquema), menos los marcados «web mejorable» (`FUENTE_SIN_WEB`).
  *    `con_web` NO tiene vista propia porque el esquema no se toca: es la misma
  *    consulta que `leads_cualificados` + `cola_llamadas`, con `sin_web = false`,
  *    escrita aquí como subconsulta. Si un día cambian los filtros de esas
@@ -44,8 +45,20 @@ const FUENTE_CON_WEB = `(
      AND (e.n_intentos < 6 OR e.etapa NOT IN ('nuevo', 'en_cadencia'))
 )`
 
+/**
+ * `sin_web` sin los marcados «🌐 Web mejorable» (Ysst, 9/12/2026): si les has
+ * encontrado web, el pitch de web gratis ya no vale y no deben volver a salir
+ * en la lista ni al pulsar «siguiente». Siguen en `/webs-mejorables`, y la
+ * ficha abierta por enlace funciona, solo que «fuera de la cola». Quitar la
+ * marca los devuelve a la cola.
+ */
+const FUENTE_SIN_WEB = `(
+  SELECT q.* FROM cola_llamadas q
+   WHERE NOT EXISTS (SELECT 1 FROM webs_mejorables w WHERE w.lead_key = q.lead_key)
+)`
+
 /** Lo que va detrás de `FROM` (ponle siempre un alias). */
-export const fuenteCola = (s: Seccion): string => (s === 'con_web' ? FUENTE_CON_WEB : 'cola_llamadas')
+export const fuenteCola = (s: Seccion): string => (s === 'con_web' ? FUENTE_CON_WEB : FUENTE_SIN_WEB)
 
 /**
  * Orden de `con_web` sin orden de cabecera: compromisos vencidos primero (como
