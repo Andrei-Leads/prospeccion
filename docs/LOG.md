@@ -2,6 +2,14 @@
 
 > Lo relevante que cambia o se decide en Prospección, con fecha. Lo más nuevo, arriba. Cada sesión añade aquí sus cambios y decisiones; el estado actual resumido está en [`contexto.md`](contexto.md).
 
+## 9/12/2026
+
+- **Cambio — «siguiente» salta los «web mejorable» y, con «abiertos primero», los cerrados** (Ysst: llamando carpintería metálica con «Ahora mismo» activado, tras marcar «Buzón» y pasar al siguiente le salían negocios ya marcados «web mejorable»):
+  - **Causa 1:** la marca «🌐 Web mejorable» no sacaba al lead de la cola: los 8 marcados son de la sección sin web (Google dice que no tienen web, pero Ysst se la encontró), y 7 seguían en `cola_llamadas`.
+  - **Causa 2:** «Ahora mismo» no es un filtro, es un orden: los abiertos van arriba y debajo siguen los cerrados y los sin horario. «Siguiente» era la fila de debajo, abierta o no.
+  - **Arreglo:** la sección sin web (lista, contadores de oficios, flechas de la ficha y portada) excluye los leads que están en `webs_mejorables` (`FUENTE_SIN_WEB` en `src/lib/seccion.ts`; quitar la marca los devuelve; siguen en `/webs-mejorables`). Con `?orden=abierto`, las flechas ← → y «guardar y siguiente» saltan a quien esté abierto ahora (`soloAbiertos`, `estaAbierto`, `vecino` en `src/lib/orden.ts`); si no queda ninguno abierto, no hay siguiente. La lista sigue mostrando los cerrados abajo. Sin cambios en el esquema. La sección con web no cambia (ahí los marcados van delante a propósito).
+  - Carpintería metálica: 131 → 124 en cola.
+
 ## 8/12/2026
 
 - **Cambio — botón «Enviar» en la página del ticket** (Ysst: enviar el email desde donde lo edita, sin volver al chat; plan explicado y aprobado por Ysst antes de construir):

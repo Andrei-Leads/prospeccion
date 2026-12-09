@@ -9,7 +9,7 @@
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { leerOrden, escribirOrden, ordenar, siguienteOrden, ordenable } from '../orden.ts'
+import { leerOrden, escribirOrden, ordenar, siguienteOrden, ordenable, soloAbiertos, estaAbierto, vecino } from '../orden.ts'
 import type { EstadoHorario } from '../horario.ts'
 
 const abierto: EstadoHorario = { estado: 'abierto', cierraA: '20:00', minutosParaCierre: 300 }
@@ -121,4 +121,20 @@ test('`ordenable` trata el 0 sin reseñas como ausencia de dato', () => {
   assert.equal(ordenable(null, 0, null).nota, null)
   assert.equal(ordenable(4.5, 12, null).nota, 4.5)
   assert.equal(ordenable(null, 0, null).horario.estado, 'sin_horario')
+})
+
+test('«abiertos primero» activa el salto a abiertos; el resto de órdenes, no', () => {
+  assert.equal(soloAbiertos(leerOrden('abierto')), true)
+  assert.equal(soloAbiertos(leerOrden('-abierto')), false)
+  assert.equal(soloAbiertos(leerOrden('resenas')), false)
+  assert.equal(soloAbiertos(null), false)
+})
+
+test('«siguiente» salta los cerrados y los sin horario; null si no queda ninguno abierto', () => {
+  const l = [fila('a', 4, 1, abierto), fila('b', 4, 1, cerradoHoy), fila('c', 4, 1, sinHorario), fila('d', 4, 1, pronto), fila('e', 4, 1, cerradoHoy)]
+  const vale = (f: { horario: EstadoHorario }) => estaAbierto(f.horario)
+  assert.equal(vecino(l, 0, 1, vale)?.id, 'd')
+  assert.equal(vecino(l, 3, -1, vale)?.id, 'a')
+  assert.equal(vecino(l, 3, 1, vale), null)
+  assert.equal(vecino(l, 1, 1, () => true)?.id, 'c')
 })

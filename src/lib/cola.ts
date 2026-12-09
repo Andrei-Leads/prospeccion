@@ -35,8 +35,8 @@
  */
 
 import { consulta } from './db'
-import { escribirOrden, ordenable, ordenar, type Orden } from './orden'
-import type { Horario } from './horario'
+import { escribirOrden, estaAbierto, ordenable, ordenar, soloAbiertos, vecino, type Orden } from './orden'
+import { estadoHorario, type Horario } from './horario'
 import { fuenteCola, priorizarMejorables, seccionUrl, type Seccion } from './seccion'
 import { marcadosEntre } from './web-mejorable-disco'
 
@@ -131,11 +131,15 @@ export async function puestoEnCola(
   }
 
   const f = cola[i]
+  // Con «abiertos primero», las flechas saltan a quien está abierto ahora mismo
+  // (ver `soloAbiertos`). Sin ese orden, el vecino de siempre.
+  const ahora = new Date()
+  const vale = soloAbiertos(orden) ? (g: FilaCola) => estaAbierto(estadoHorario(g.open_hours, ahora)) : () => true
   return {
     indice: i + 1,
     total: cola.length,
-    anterior: i > 0 ? cola[i - 1].lead_key : null,
-    siguiente: i < cola.length - 1 ? cola[i + 1].lead_key : null,
+    anterior: vecino(cola, i, -1, vale)?.lead_key ?? null,
+    siguiente: vecino(cola, i, 1, vale)?.lead_key ?? null,
     contexto: [f.ciudad, f.nicho].filter(Boolean).join(' · ') || null,
     nicho: nicho ?? null,
     orden: escribirOrden(orden),
@@ -147,7 +151,7 @@ export async function puestoEnCola(
 export async function primeroDeLaCola(nicho?: string | null): Promise<string | null> {
   const filtrar = Boolean(nicho)
   const filas = await consulta<{ lead_key: string }>(
-    `SELECT lead_key FROM cola_llamadas c
+    `SELECT lead_key FROM ${fuenteCola('sin_web')} c
       ${filtrar ? 'WHERE nicho = $1' : ''}
       ${ORDEN_COLA} LIMIT 1`,
     filtrar ? [nicho] : [],
