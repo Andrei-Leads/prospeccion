@@ -9,7 +9,7 @@
   - «Interesado» en un lead sin web crea su ticket Sin web en la misma operación y abre «Agendar».
   - Brief: tabla `briefs` (lo escribe `/resumir-lead <lead_key>` o Ysst a mano).
   - **Migraciones aplicadas en Supabase** (Ysst: «Yes, additive migrations»): `20261212000000_crm_v2` (columna `pipeline` en tickets, etapas Sin web, funciones, canales y motivos en `interacciones`), `20261212010000_briefs`, `20261212020000_motivo_no_responde`. Solo añaden; lo existente sigue funcionando.
-  - Pendiente: restyle del tablero y del detalle Con web, «Cerrados» Sin web, «Webs a mejorar», login y repaso del tema claro.
+  - También: tablero Con web y «Cerrados» (Sin web + Con web) con el estilo nuevo, «Webs a mejorar», `/buscar` y login. Pendiente: la página de detalle de un ticket Con web sigue con el diseño anterior.
 
 - **Diseño — prototipo del rediseño v2 en un canvas de Claude Design** (Ysst: brief «Prospección CRM, new design (v2)»; nada cambia aún en el código): https://claude.ai/artifact/N59P1qCk1NnUirgX7ET2up
   - 34 artboards con los entregables del §12: sidebar (expandida, contraída, barra inferior del móvil), «Hoy» A/B/móvil/vacío, cola (oficios, tabla, agotado, sin oficio), ficha A (brief fijo + línea de tiempo) y B (brief plegable + pestaña Web + resultado armado + atajos), estados del panel de llamada, ficha en el móvil y hoja «Resultado», tableros Sin web/Con web (panel lateral, arrastre, aviso «Llamar»), página del ticket (Demo lista, oferta, email + diálogo Robinson), diálogos de cierre, «Cerrados», «Números», búsqueda, «Webs a mejorar» + /buscar, login, tema claro y hoja de componentes.
