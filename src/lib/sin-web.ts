@@ -47,9 +47,10 @@ export const MOVER_SW: Record<EtapaSw, EtapaSw[]> = {
 export const MOTIVOS_NO = [
   ['ya_tiene_web', 'Ya tiene web o un conocido'],
   ['no_ve_valor', 'No le ve valor'],
-  ['sin_tiempo', 'No tiene tiempo'],
   ['precio', 'Precio'],
+  ['sin_tiempo', 'No tiene tiempo'],
   ['cierra', 'Cierra o se jubila'],
+  ['no_responde', 'No responde'],
   ['no_contactar', 'No quiere que le contactemos'],
   ['otro', 'Otro'],
 ] as const

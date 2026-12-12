@@ -179,6 +179,7 @@ const CANAL: Record<string, { cat: CategoriaEvento; icono: string; tipo: string 
   whatsapp: { cat: 'WhatsApp', icono: 'wa', tipo: 'WhatsApp' },
   videollamada: { cat: 'Llamadas', icono: 'video', tipo: 'Videollamada' },
   email: { cat: 'Email', icono: 'mail', tipo: 'Email' },
+  ticket: { cat: 'Cambios de etapa', icono: 'arrow', tipo: 'Ticket' },
 }
 
 function relativo(dia: string, hoy: string): string {
