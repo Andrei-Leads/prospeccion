@@ -10,7 +10,8 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { Ic } from './ic'
-import { CAMPOS_BRIEF, type Brief, type CampoBrief, type TicketLead } from '@/lib/ficha-v2'
+import { CAMPOS_BRIEF, type CampoBrief } from '@/lib/campos-brief'
+import type { Brief, TicketLead } from '@/lib/ficha-v2'
 
 export function BriefLead({
   leadKey,

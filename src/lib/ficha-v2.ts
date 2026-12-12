@@ -112,15 +112,8 @@ export async function ticketDeLead(leadKey: string): Promise<TicketLead | null> 
 
 /* ─────────────────────────────── Brief ─────────────────────────────── */
 
-export const CAMPOS_BRIEF = [
-  ['quien', 'Quién'],
-  ['ultimo', 'Último'],
-  ['le_gusto', 'Le gustó'],
-  ['objeciones', 'Objeciones'],
-  ['objetivo', 'Objetivo'],
-  ['no_hacer', 'No hacer'],
-] as const
-export type CampoBrief = (typeof CAMPOS_BRIEF)[number][0]
+import { CAMPOS_BRIEF, type CampoBrief } from './campos-brief'
+export { CAMPOS_BRIEF, type CampoBrief }
 
 export type Brief = Record<CampoBrief, string | null> & {
   /** «Resumen de Claude · actualizado 10 dic 18:02» o «Editado a mano · …». */
