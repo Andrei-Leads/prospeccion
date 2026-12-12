@@ -2,6 +2,13 @@
 
 > Lo relevante que cambia o se decide en Prospección, con fecha. Lo más nuevo, arriba. Cada sesión añade aquí sus cambios y decisiones; el estado actual resumido está en [`contexto.md`](contexto.md).
 
+## 12/12/2026
+
+- **Diseño — prototipo del rediseño v2 en un canvas de Claude Design** (Ysst: brief «Prospección CRM, new design (v2)»; nada cambia aún en el código): https://claude.ai/artifact/N59P1qCk1NnUirgX7ET2up
+  - 34 artboards con los entregables del §12: sidebar (expandida, contraída, barra inferior del móvil), «Hoy» A/B/móvil/vacío, cola (oficios, tabla, agotado, sin oficio), ficha A (brief fijo + línea de tiempo) y B (brief plegable + pestaña Web + resultado armado + atajos), estados del panel de llamada, ficha en el móvil y hoja «Resultado», tableros Sin web/Con web (panel lateral, arrastre, aviso «Llamar»), página del ticket (Demo lista, oferta, email + diálogo Robinson), diálogos de cierre, «Cerrados», «Números», búsqueda, «Webs a mejorar» + /buscar, login, tema claro y hoja de componentes.
+  - Colores solo con los tokens del brief (`f-*`, `naranja`, `estrella`) en una hoja de estilos compartida; iconos lucide en lugar de los emoji de la ficha.
+  - Decisiones de diseño a revisar: «Próximo paso» sustituye a la columna «Compromiso» en la cola; el selector de oficio es una columna secundaria dentro de la página; el brief, la línea de tiempo y el panel de llamada son piezas compartidas (ficha, ticket, panel lateral).
+
 ## 9/12/2026
 
 - **Cambio — «siguiente» salta los «web mejorable» y, con «abiertos primero», los cerrados** (Ysst: llamando carpintería metálica con «Ahora mismo» activado, tras marcar «Buzón» y pasar al siguiente le salían negocios ya marcados «web mejorable»):
