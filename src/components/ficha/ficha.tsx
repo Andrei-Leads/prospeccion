@@ -22,10 +22,16 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
-import { PanelFotos, PanelHorario, PanelInvestigacion, PanelResenas, REJILLA, Rotulo } from './paneles'
+import { PanelFotos, PanelHorario, PanelResenas } from './paneles'
 import { PanelWeb } from './panel-web'
 import type { MetricasWeb } from '@/lib/metricas-web'
-import { PUNTO, PanelToque, type Tono } from './toque'
+import type { Tono } from './web-mejorable'
+import { PanelLlamada } from '@/components/v2/panel-llamada'
+import { BriefLead } from '@/components/v2/brief'
+import { Timeline } from '@/components/v2/timeline'
+import { Ic, type NombreIcono } from '@/components/v2/ic'
+import type { Brief, Evento, Quedaste, TicketLead } from '@/lib/ficha-v2'
+import { esEnlace } from '@/lib/investigacion'
 import {
   ahoraEnMadrid,
   colorHorario,
@@ -39,22 +45,14 @@ import {
 import type { Negocio, Toque } from '@/lib/negocio'
 import type { CalidadWeb, Investigacion } from '@/lib/investigacion'
 import type { PuestoEnCola } from '@/lib/cola'
-import { POR_CODIGO, tonoResultado } from '@/lib/resultados'
 import { tipoTelefono } from '@/lib/toques'
 import type { WebMejorable } from '@/lib/web-mejorable'
 import { baseLista, leerSeccion } from '@/lib/seccion'
 import type { Ticket } from '@/lib/tickets'
 import { BotonTicket } from '@/components/tickets/boton-ticket'
 
-const MONO = 'font-f-mono'
-
 const numero = new Intl.NumberFormat('es-ES')
 const conUnDecimal = new Intl.NumberFormat('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
-const diaMes = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short', timeZone: 'UTC' })
-
-/** «2026-10-24» → «24 oct». En UTC a propósito: es una fecha sin hora y así
- *  servidor y cliente pintan lo mismo. */
-const fechaCorta = (iso: string) => diaMes.format(new Date(`${iso}T12:00:00Z`)).replace('.', '')
 
 /** Construye el enlace a un lead conservando el nicho que se está trabajando.
  *  Sin esto, el «siguiente» saldría de la cola entera y te sacaría del oficio
@@ -85,15 +83,9 @@ export function enlaceLista(nicho: string | null, orden: string | null, seccion:
 
 /* --------------------------------------------------------------- Semáforo */
 
-/** Clases por tono. Tailwind necesita nombres completos, no armados. */
-const TONO = {
-  si: { fondo: 'bg-f-si-fondo', linea: 'border-f-si-linea', tinta: 'text-f-si', disco: 'bg-f-si', aro: 'border-f-si' },
-  ojo: { fondo: 'bg-f-ojo-fondo', linea: 'border-f-ojo-linea', tinta: 'text-f-ojo', disco: 'bg-f-ojo', aro: 'border-f-ojo' },
-  no: { fondo: 'bg-f-no-fondo', linea: 'border-f-no-linea', tinta: 'text-f-no', disco: 'bg-f-no', aro: 'border-f-no' },
-  neutro: { fondo: 'bg-f-alto', linea: 'border-f-linea', tinta: 'text-f-neutro', disco: 'bg-transparent', aro: 'border-f-neutro' },
-} as const
+type TonoVeredicto = 'si' | 'ojo' | 'no' | 'neutro'
 
-type Veredicto = { tono: keyof typeof TONO; icono: string; titulo: string; sub: string; enlace: string | null }
+type Veredicto = { tono: TonoVeredicto; icono: string; titulo: string; sub: string; enlace: string | null }
 
 /**
  * Lo que dice Google manda si dice que SÍ tiene web. Si dice que no, manda la
@@ -141,83 +133,62 @@ const CONFIANZA = {
   baja: { puntos: 1, texto: 'Confianza baja', porque: 'una sola reseña o deducción', tinta: 'text-f-ojo' },
 } as const
 
-/* ------------------------------------------------------------------ Flecha */
-
-/** Flecha de navegación por la cola. Fuera del componente: si se declarara
- *  dentro, React la trataría como un tipo nuevo en cada render. */
-function Flecha({
-  hacia,
-  destino,
-  nicho,
-  orden,
-  seccion,
-}: {
-  hacia: '←' | '→'
-  destino: string | null
-  nicho: string | null
-  orden: string | null
-  seccion: string | null
-}) {
-  const clases = 'flex h-8 w-10 items-center justify-center rounded-[7px] border border-f-linea-2 bg-f-alto text-[16px] text-f-tinta'
-  if (!destino) return <span className={`${clases} cursor-not-allowed opacity-35`}>{hacia}</span>
-  return (
-    <Link
-      href={enlaceLead(destino, nicho, orden, seccion)}
-      aria-label={hacia === '←' ? 'Anterior de la cola' : 'Siguiente de la cola'}
-      className={`${clases} no-underline hover:bg-f-alto-2`}
-    >
-      {hacia}
-    </Link>
-  )
-}
-
 type Pestana = 'investigacion' | 'web' | 'fotos' | 'resenas' | 'horario'
 type Aviso = { texto: string; tono: Tono; id: number } | null
 
+const sinEsquema = (u: string) => u.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')
+
+/** Una fila de la rejilla `dl.rg` del lienzo. */
+function Fila({ icono, rotulo, children, ultima, ojo }: { icono: NombreIcono; rotulo: string; children: React.ReactNode; ultima?: boolean; ojo?: boolean }) {
+  return (
+    <div className="rg" style={ultima ? { borderBottom: 0 } : undefined}>
+      <dt style={ojo ? { color: 'var(--f-ojo)' } : undefined}>
+        <Ic n={icono} t="s" />
+        {rotulo}
+      </dt>
+      <dd className={ojo ? 'co' : undefined}>{children}</dd>
+    </div>
+  )
+}
+
 export function Ficha({
   negocio,
-  historico,
   investigacion,
   webMejorable,
   metricas,
   ticket,
+  ticketLead,
+  brief,
+  eventos,
+  quedaste,
   puesto: puestoDelServidor,
   estadoInicial,
   relojInicial,
 }: {
   negocio: Negocio
-  historico: Toque[]
+  /** Ya no se pinta aparte: va en la línea de tiempo. Se acepta por compatibilidad. */
+  historico?: Toque[]
   investigacion: Investigacion | null
-  /** Marca «🌐 Web mejorable» de `data/webs-mejorables/`, o null. */
   webMejorable: WebMejorable | null
-  /** Velocidad, PageSpeed, emails y captura de su web (`data/metricas-web/`), o null. */
   metricas: MetricasWeb | null
-  /** Ticket del kanban (leads con web): el abierto o el último cerrado, y si se puede crear uno. */
+  /** Kanban Con web: para «Nuevo ticket» cuando aún no hay. */
   ticket: { ticket: Ticket | null; puedeCrear: boolean }
+  /** El ticket del lead en cualquier embudo (v2). */
+  ticketLead: TicketLead | null
+  brief: Brief | null
+  eventos: Evento[]
+  quedaste: Quedaste | null
   puesto: PuestoEnCola
   estadoInicial: EstadoHorario
-  /** Día y hora de Madrid al pintar en el servidor: la misma hora en el HTML y
-   *  en la hidratación. Luego se refresca sola. */
   relojInicial: { dia: Dia; hora: string }
 }) {
   const router = useRouter()
-
-  // ⚠️ El puesto en la cola se congela con el que trajo la carga inicial.
-  // Registrar un toque le pone al lead una próxima fecha futura y lo saca de
-  // `cola_llamadas`: si esto se refrescara, al guardar desaparecerían las
-  // flechas y te quedarías sin poder pasar al siguiente justo después de
-  // colgar, que es cuando más falta hacen. (La página monta una Ficha nueva por
-  // lead con `key`, así que al cambiar de lead sí llega el puesto nuevo.)
+  // El puesto se congela con la carga inicial: guardar saca al lead de la cola
+  // y, si se refrescara, desaparecerían las flechas justo al colgar.
   const [puesto] = useState(puestoDelServidor)
-
-  // Investigación primero: dueño, si de verdad no tiene web y a qué se dedica
-  // es lo que decide la llamada. Fotos, segunda.
   const [pestana, setPestana] = useState<Pestana>('investigacion')
   const [crudos, setCrudos] = useState(false)
-
-  // Arranca con lo que calculó el servidor (mismo HTML en la hidratación) y a
-  // partir de ahí se recalcula solo: la ficha puede quedarse abierta media hora
-  // encima de la mesa y «abierto» dejaría de ser verdad sin avisar.
+  const [hoja, setHoja] = useState(false)
   const [estado, setEstado] = useState<EstadoHorario>(estadoInicial)
   const [reloj, setReloj] = useState(relojInicial)
 
@@ -230,7 +201,6 @@ export function Ficha({
     return () => clearInterval(t)
   }, [negocio.horario])
 
-  // El aviso flotante, abajo en el centro. Lo usan el teléfono y el guardado.
   const [aviso, setAviso] = useState<Aviso>(null)
   const avisar = useCallback((texto: string, tono: Tono) => setAviso({ texto, tono, id: Date.now() }), [])
   useEffect(() => {
@@ -239,9 +209,6 @@ export function Ficha({
     return () => clearTimeout(t)
   }, [aviso])
 
-  // Flechas para moverse por la cola. El anterior y el siguiente se calcularon
-  // al cargar la página: guardar un toque recoloca el lead, y recalcularlos en
-  // caliente haría saltar el orden justo después de guardar.
   useEffect(() => {
     const alPulsar = (e: KeyboardEvent) => {
       const d = e.target as HTMLElement | null
@@ -261,348 +228,481 @@ export function Ficha({
   }, [router, puesto.anterior, puesto.siguiente, puesto.nicho, puesto.orden, puesto.seccion])
 
   const v = veredicto(negocio, investigacion)
-  const tv = TONO[v.tono]
-  const th = TONO[TONO_HORARIO[colorHorario(estado)]]
+  const tonoV = v.tono === 'neutro' ? 'ojo' : v.tono
+  const tonoH = TONO_HORARIO[colorHorario(estado)]
   const { etiqueta: etiquetaEstado } = etiquetaHorario(estado)
 
   const inv = investigacion
   const dueno = inv?.dueno
   const confianza = dueno?.nombre && dueno.confianza ? CONFIANZA[dueno.confianza] : null
-  const ultimo = historico[0]
-  const ultimoResultado = ultimo?.resultado ? POR_CODIGO.get(ultimo.resultado) : undefined
   const noLlamar = cuandoNoLlamar(negocio.horario)
   const telefono = tipoTelefono(negocio.telefonoE164)
   const nota = negocio.nota != null && negocio.nResenas > 0 ? conUnDecimal.format(negocio.nota) : null
+  const conWebLead = negocio.tieneWeb && Boolean(negocio.web?.trim())
 
-  // La pestaña «📊 Web» solo tiene sentido si hay web: según Google, según la
-  // investigación o porque ya se midió.
-  const conWeb = negocio.tieneWeb || inv?.web.tiene === 'si' || metricas !== null
-  const pestanas: { id: Pestana; etiqueta: string; cuenta: string }[] = [
-    { id: 'investigacion', etiqueta: '🔍 Investigación', cuenta: inv ? '' : 'sin hacer' },
-    ...(conWeb
-      ? [
-          {
-            id: 'web' as const,
-            etiqueta: '📊 Web',
-            cuenta: !metricas
-              ? 'sin medir'
-              : metricas.movil.carga === false
-                ? 'no carga'
-                : metricas.pagespeed?.rendimiento != null
-                  ? `PSI ${metricas.pagespeed.rendimiento}`
-                  : '',
-          },
-        ]
-      : []),
-    { id: 'fotos', etiqueta: '📷 Fotos', cuenta: String(negocio.fotos.nPropias) },
-    { id: 'resenas', etiqueta: '⭐ Reseñas', cuenta: String(negocio.resenas.lista.length) },
-    { id: 'horario', etiqueta: '🕐 Horario', cuenta: '' },
+  const anterior = puesto.anterior ? enlaceLead(puesto.anterior, puesto.nicho, puesto.orden, puesto.seccion) : null
+  const siguiente = puesto.siguiente ? enlaceLead(puesto.siguiente, puesto.nicho, puesto.orden, puesto.seccion) : null
+  const lista = enlaceLista(puesto.nicho, puesto.orden, puesto.seccion)
+
+  // Próximo paso del brief: el del ticket o, sin ticket, el de la cola.
+  const proximo =
+    ticketLead?.proximo ??
+    (negocio.crm.proxima
+      ? {
+          texto: `${(negocio.crm.proximaAccion ?? 'llamar').toLowerCase()} ${negocio.crm.proxima}${negocio.crm.vencido ? ' (vencido)' : ''}`,
+          tono: negocio.crm.vencido ? ('no' as const) : ('ojo' as const),
+        }
+      : null)
+
+  const tieneWebInv = negocio.tieneWeb || inv?.web.tiene === 'si' || metricas !== null
+  const pestanas: { id: Pestana; icono: NombreIcono; etiqueta: string; cuenta?: string }[] = [
+    { id: 'investigacion', icono: 'search', etiqueta: 'Investigación' },
+    ...(tieneWebInv ? [{ id: 'web' as const, icono: 'globe' as const, etiqueta: 'Web' }] : []),
+    { id: 'fotos', icono: 'camera', etiqueta: 'Fotos', cuenta: String(negocio.fotos.nPropias) },
+    { id: 'resenas', icono: 'star', etiqueta: 'Reseñas', cuenta: String(negocio.resenas.lista.length) },
+    { id: 'horario', icono: 'clock', etiqueta: 'Horario' },
   ]
 
-  return (
-    <main className="flex min-h-screen flex-col items-center bg-f-lienzo p-[22px] font-f-sans text-f-tinta antialiased">
-      <div className="relative grid h-[872px] w-[1280px] flex-none grid-rows-[48px_minmax(0,1fr)] overflow-hidden rounded-[10px] border border-f-linea bg-f-panel shadow-[0_30px_80px_var(--sombra)]">
-        {/* ------------------------------------------------- Barra de cola */}
-        <header className="flex items-center gap-3.5 border-b border-f-linea bg-f-barra pr-3.5 pl-3">
-          <Link
-            href={enlaceLista(puesto.nicho, puesto.orden, puesto.seccion)}
-            className="flex h-8 items-center rounded-[7px] px-2.5 text-[13px] font-medium text-f-tinta-3 no-underline hover:bg-f-alto hover:text-f-tinta"
-          >
-            ← Lista
-          </Link>
-          <span className="h-5 w-px bg-f-linea" />
-          <span className="text-[14px] font-semibold">
-            {puesto.indice > 0 ? `Ficha ${numero.format(puesto.indice)} de ${numero.format(puesto.total)}` : 'Fuera de la cola'}
-          </span>
-          {puesto.contexto && <span className={`${MONO} truncate text-[13px] text-f-tenue`}>cola: {puesto.contexto}</span>}
-          {puesto.seccion === 'con-web' && (
-            <span className="rounded-[4px] border border-azul-borde bg-azul-fondo px-2 py-0.5 text-[12px] text-enlace">🌐 con web</span>
-          )}
-          <span className="flex-1" />
-          {/* Kanban de leads con web: «Nuevo ticket» o la etapa del que ya tiene. */}
-          <BotonTicket leadKey={negocio.leadKey} ticket={ticket.ticket} puedeCrear={ticket.puedeCrear} />
-          {puesto.indice > 0 && <span className="text-[12px] text-f-tenue">← → para moverte por la cola</span>}
-          <div className="flex gap-1.5">
-            <Flecha hacia="←" destino={puesto.anterior} nicho={puesto.nicho} orden={puesto.orden} seccion={puesto.seccion} />
-            <Flecha hacia="→" destino={puesto.siguiente} nicho={puesto.nicho} orden={puesto.orden} seccion={puesto.seccion} />
-          </div>
-        </header>
+  const chipTicket = ticketLead ? (
+    <Link href={`/tickets/${ticketLead.id}`} className="chip solid plain" style={{ height: 26, color: 'var(--f-tinta)' }}>
+      Ticket · {ticketLead.etiqueta} →
+    </Link>
+  ) : conWebLead ? (
+    <BotonTicket leadKey={negocio.leadKey} ticket={ticket.ticket} puedeCrear={ticket.puedeCrear} />
+  ) : null
 
-        <div className="grid min-h-0 grid-cols-[minmax(0,1fr)_440px]">
-          {/* ============================================= Lado izquierdo */}
-          <div className="flex min-h-0 min-w-0 flex-col">
-            {/* Veredicto web */}
-            <div className={`flex h-20 flex-none items-center gap-4 border-b px-7 ${tv.fondo} ${tv.linea}`}>
-              <span className={`flex size-9 flex-none items-center justify-center rounded-full text-[18px] font-bold text-f-panel ${tv.disco}`}>
-                {v.icono}
+  return (
+    <main style={{ minWidth: 0 }}>
+      {/* ------------------------------------------- Barra de la cola */}
+      <div
+        className="max-md:hidden"
+        style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '10px 16px', padding: '10px 24px', borderBottom: '1px solid var(--f-linea)', background: 'var(--f-barra)' }}
+      >
+        <Link href={lista} className="btn g sm">
+          <Ic n="left" t="s" />
+          Lista
+        </Link>
+        <span className="mono" style={{ fontSize: 12 }}>
+          {puesto.indice > 0 ? `Ficha ${numero.format(puesto.indice)} de ${numero.format(puesto.total)}` : 'Fuera de la cola'}
+        </span>
+        {puesto.contexto && <span className="mono tn" style={{ fontSize: 12 }}>cola: {puesto.contexto}</span>}
+        {chipTicket}
+        <span style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 8 }}>
+          {puesto.indice > 0 && <span className="tn" style={{ fontSize: 12 }}>← → para moverte por la cola</span>}
+          {anterior ? (
+            <Link href={anterior} className="btn ico sm" aria-label="Lead anterior" style={{ width: 28 }}>
+              <Ic n="left" t="s" />
+            </Link>
+          ) : (
+            <button type="button" className="btn ico sm" aria-label="Lead anterior" disabled style={{ width: 28 }}>
+              <Ic n="left" t="s" />
+            </button>
+          )}
+          {siguiente ? (
+            <Link href={siguiente} className="btn ico sm" aria-label="Lead siguiente" style={{ width: 28 }}>
+              <Ic n="right" t="s" />
+            </Link>
+          ) : (
+            <button type="button" className="btn ico sm" aria-label="Lead siguiente" disabled style={{ width: 28 }}>
+              <Ic n="right" t="s" />
+            </button>
+          )}
+          <button type="button" className="btn g sm" title="1 Buzón · 5 No contesta · 6 Filtro · 7 Aplazado · 8 Lo pensará · 3 Interesado · 4 No interesado (dos veces) · ⌘↵ Guardar y → · ← → cola · Esc cancelar">
+            <Ic n="keys" t="s" />
+            Atajos
+          </button>
+        </span>
+      </div>
+
+      {/* Cabecera móvil (lienzo «Ficha móvil») */}
+      <header
+        className="md:hidden"
+        style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 12px', borderBottom: '1px solid var(--f-linea)', background: 'var(--f-barra)' }}
+      >
+        <Link href={lista} className="btn g ico" aria-label="Volver" style={{ width: 40, height: 40 }}>
+          <Ic n="left" />
+        </Link>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div className="mono tn" style={{ fontSize: 11 }}>
+            {puesto.indice > 0 ? `Ficha ${numero.format(puesto.indice)} de ${numero.format(puesto.total)}` : 'Fuera de la cola'}
+          </div>
+          {ticketLead && (
+            <Link href={`/tickets/${ticketLead.id}`} className="ell" style={{ display: 'block', fontSize: 12 }}>
+              Ticket · {ticketLead.etiqueta} →
+            </Link>
+          )}
+        </div>
+        {anterior && (
+          <Link href={anterior} className="btn ico" aria-label="Lead anterior" style={{ width: 40, height: 40 }}>
+            <Ic n="left" />
+          </Link>
+        )}
+        {siguiente && (
+          <Link href={siguiente} className="btn ico" aria-label="Lead siguiente" style={{ width: 40, height: 40 }}>
+            <Ic n="right" />
+          </Link>
+        )}
+      </header>
+
+      <div className="max-md:!p-3 max-md:!pb-24" style={{ maxWidth: 1280, margin: '0 auto', padding: '20px 24px 40px', display: 'flex', flexDirection: 'column', gap: 16 }}>
+        <BriefLead
+          leadKey={negocio.leadKey}
+          nombre={negocio.nombre}
+          ciudad={negocio.ciudad}
+          conWeb={conWebLead}
+          ticket={ticketLead}
+          brief={brief}
+          proximo={proximo}
+        />
+
+        {/* Móvil: el número en el flujo, como en el lienzo */}
+        {negocio.telefonoE164 && (
+          <a
+            href={`tel:+${negocio.telefonoE164}`}
+            className="btn md:hidden"
+            style={{ height: 'auto', padding: '14px 16px', flexDirection: 'column', alignItems: 'flex-start', gap: 4, background: 'var(--f-llamada)' }}
+          >
+            <span className="mono" style={{ fontSize: 28, fontWeight: 500 }}>{negocio.telefono ?? `+${negocio.telefonoE164}`}</span>
+            <span className="t3" style={{ fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              <Ic n="phone" t="s" />
+              Llamar · Enlace tel:
+            </span>
+          </a>
+        )}
+
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, alignItems: 'flex-start' }}>
+          <div style={{ flex: '999 1 520px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 16 }}>
+            {/* Veredicto web (+ horario en móvil) */}
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 12,
+                padding: '12px 16px',
+                borderRadius: 8,
+                border: `1px solid var(--f-${tonoV}-linea)`,
+                background: `var(--f-${tonoV}-fondo)`,
+              }}
+            >
+              <span
+                style={{ width: 28, height: 28, borderRadius: '50%', background: `var(--f-${tonoV})`, color: 'var(--f-lienzo)', display: 'flex', alignItems: 'center', justifyContent: 'center', flex: 'none' }}
+              >
+                <Ic n={v.tono === 'si' ? 'check' : v.tono === 'no' ? 'x' : 'alert'} t="s" />
               </span>
-              <div className="flex min-w-0 flex-col gap-[3px]">
-                <span className={`text-[24px] leading-[1.1] font-bold tracking-[-0.01em] ${tv.tinta}`}>{v.titulo}</span>
-                <span className="text-[14px] leading-[1.3] text-f-tinta-2">{v.sub}</span>
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontWeight: 600, color: `var(--f-${tonoV})` }}>{v.titulo}</div>
+                <div className="t2" style={{ fontSize: 13 }}>{v.sub}</div>
               </div>
-              <span className="flex-1" />
               {v.enlace && (
-                <a
-                  href={v.enlace}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={`${MONO} flex h-9 max-w-[260px] flex-none items-center rounded-[8px] border bg-black/30 px-3.5 text-[14px] text-f-tinta no-underline hover:bg-black/50 ${tv.linea}`}
-                >
-                  <span className="truncate">{v.enlace.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')}</span>&nbsp;↗
+                <a href={v.enlace} target="_blank" rel="noopener noreferrer" className="mono max-md:hidden" style={{ marginLeft: 'auto', fontSize: 13, whiteSpace: 'nowrap' }}>
+                  {sinEsquema(v.enlace)} ↗
                 </a>
               )}
+              <span className="mono md:hidden" style={{ marginLeft: 'auto', textAlign: 'right', fontSize: 12 }}>
+                <span style={{ color: `var(--f-${tonoH === 'neutro' ? 'tenue' : tonoH})` }}>●</span> {etiquetaEstado}
+                <br />
+                <span className="tn" style={{ fontSize: 11 }}>{detalleCorto(estado)}</span>
+              </span>
             </div>
 
             {/* Identidad */}
-            <div className="flex-none px-7 pt-[22px]">
-              <h1 className="m-0 text-[24px] leading-[1.2] font-semibold tracking-[-0.01em] text-pretty">{negocio.nombre}</h1>
-              <div className="mt-1.5 flex flex-wrap items-center gap-x-[18px] gap-y-1 text-[14px] text-f-tinta-3">
-                <span className="flex items-baseline gap-1.5 first-letter:uppercase">
-                  📍 {negocio.ciudad ?? '—'}
-                  {negocio.codigoPostal && <span className={`${MONO} text-[13px] text-f-tenue`}>{negocio.codigoPostal}</span>}
+            <div className="card" style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <h1 style={{ fontSize: 26, fontWeight: 600, letterSpacing: '-0.01em' }}>{negocio.nombre}</h1>
+              <div className="t2" style={{ display: 'flex', flexWrap: 'wrap', gap: '6px 16px', fontSize: 13 }}>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                  <Ic n="pin" t="s" className="tn" />
+                  {[negocio.ciudad, negocio.codigoPostal].filter(Boolean).join(', ') || '—'}
                 </span>
                 {nota ? (
-                  <button type="button" onClick={() => setPestana('resenas')} className="flex cursor-pointer items-baseline gap-1.5 hover:text-f-tinta">
-                    <span className="text-f-ojo">★</span>
-                    <span className="font-semibold text-f-tinta">{nota}</span>
-                    <span>{numero.format(negocio.nResenas)} reseñas</span>
+                  <button type="button" className="ce" onClick={() => setPestana('resenas')} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, background: 'none', border: 0, padding: 0, font: 'inherit', cursor: 'pointer' }}>
+                    <span className="cst">★</span> <span className="mono">{nota}</span> · {numero.format(negocio.nResenas)} reseñas
                   </button>
                 ) : (
-                  <span className="text-f-tenue">Sin reseñas</span>
+                  <span className="tn">Sin reseñas</span>
                 )}
-                <button
-                  type="button"
-                  onClick={() => setPestana('fotos')}
-                  className={`cursor-pointer hover:text-f-tinta ${negocio.fotos.nPropias ? '' : 'text-f-ojo'}`}
-                >
+                <button type="button" onClick={() => setPestana('fotos')} className={negocio.fotos.nPropias ? '' : 'co'} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: 'none', border: 0, padding: 0, font: 'inherit', color: negocio.fotos.nPropias ? 'inherit' : undefined, cursor: 'pointer' }}>
+                  <Ic n="camera" t="s" className="tn" />
                   {negocio.fotos.nPropias
-                    ? `📷 ${negocio.fotos.nPropias} ${negocio.fotos.nPropias === 1 ? 'foto propia' : 'fotos propias'}`
-                    : '⚠️ Sin fotos propias, solo Street View'}
+                    ? `${negocio.fotos.nPropias} ${negocio.fotos.nPropias === 1 ? 'foto propia' : 'fotos propias'}`
+                    : 'Sin fotos propias, solo Street View'}
                 </button>
+                <span>{[negocio.categoria, negocio.nicho].filter(Boolean).join(' · ') || '—'}</span>
+                {negocio.resenas.respondeResenas && <span className="ce">✦ responde a sus reseñas</span>}
               </div>
-              <div className="mt-1.5 flex flex-wrap items-baseline gap-x-4 gap-y-1 text-[13px] text-f-tenue">
-                <span>{negocio.categoria ?? '—'}</span>
-                {negocio.nicho && <span className={`${MONO} text-[12px]`}>{negocio.nicho}</span>}
-                <span>{negocio.resenas.respondeResenas ? '✦ responde a sus reseñas' : 'no responde a sus reseñas'}</span>
+              <div style={{ display: 'flex', gap: 12, fontSize: 13 }}>
                 {negocio.mapaUrl && (
-                  <a href={negocio.mapaUrl} target="_blank" rel="noopener noreferrer" className="text-f-enlace hover:underline">
-                    Google Maps ↗
-                  </a>
+                  <a href={negocio.mapaUrl} target="_blank" rel="noopener noreferrer">Google Maps ↗</a>
                 )}
                 {negocio.fichaGoogle && (
-                  <a href={negocio.fichaGoogle} target="_blank" rel="noopener noreferrer" className="text-f-enlace hover:underline">
-                    Ficha de Google ↗
-                  </a>
+                  <a href={negocio.fichaGoogle} target="_blank" rel="noopener noreferrer">Ficha de Google ↗</a>
                 )}
               </div>
             </div>
 
-            {/* La llamada: lo que hay que tener delante al marcar */}
-            <div className="flex flex-none flex-col gap-5 px-7 pt-6 pb-6">
-              {ultimo && (
-                <div className="rounded-[10px] border border-f-linea-2 bg-f-tarjeta px-4 pt-3 pb-3.5">
-                  <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[13px]">
-                    <span className="font-semibold">↩️ Quedaste en</span>
-                    <span className={`${MONO} text-f-tinta-3`}>
-                      {ultimo.fecha}
-                      {ultimo.relativo && ` · ${ultimo.relativo}`}
-                    </span>
-                    <span className="flex items-center gap-1.5 text-f-tinta-3">
-                      <span className={`size-[7px] rounded-full ${PUNTO[tonoResultado(ultimo.resultado)]}`} />
-                      {ultimoResultado?.etiqueta ?? ultimo.resultado ?? '—'}
-                    </span>
-                    {ultimo.proximaFecha && (
-                      <span className={`${MONO} text-f-tenue`}>· 📅 próximo toque {fechaCorta(ultimo.proximaFecha)}</span>
+            {/* La llamada */}
+            <dl className="card" style={{ margin: 0, overflow: 'clip' }}>
+              <Fila icono="user" rotulo="Pregunta por">
+                {dueno?.nombre ? (
+                  <>
+                    <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap' }}>
+                      <span style={{ fontSize: 22, fontWeight: 600 }}>{dueno.nombre}</span>
+                      {dueno.cargo && <span className="t3" style={{ fontSize: 13 }}>{dueno.cargo}</span>}
+                    </div>
+                    {confianza && (
+                      <div className="mono" style={{ fontSize: 12, marginTop: 2 }}>
+                        <span className="cs">{'●'.repeat(confianza.puntos)}</span>
+                        <span className="tn">{'○'.repeat(3 - confianza.puntos)}</span> <span className="t2">{confianza.texto}</span>{' '}
+                        <span className="tn">· {confianza.porque}</span>
+                      </div>
                     )}
+                  </>
+                ) : (
+                  <>
+                    <span style={{ fontSize: 22, fontWeight: 600 }} className="t2">el encargado</span>
+                    <div className="tn" style={{ fontSize: 13, marginTop: 2 }}>
+                      {inv ? 'La investigación no encontró ningún nombre.' : 'Sin investigar: no hay nombre de dueño.'}
+                    </div>
+                  </>
+                )}
+                {telefono && (
+                  <div className="t2" style={{ fontSize: 13, marginTop: 6, display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <Ic n={telefono === 'movil' ? 'mobile' : 'phone'} t="s" className="tn" />
+                    {telefono === 'movil' ? 'Es un móvil: seguramente lo coge el dueño.' : 'Es un fijo: puede cogerlo cualquiera del negocio.'}
                   </div>
-                  <div className="mt-1.5 text-[19px] leading-[1.4] font-medium text-pretty">
-                    {ultimo.notas || ultimo.proximaAccion || 'Sin nota.'}
-                  </div>
-                </div>
+                )}
+              </Fila>
+              {inv?.notaLlamada && (
+                <Fila icono="msg" rotulo="Para abrir">
+                  {inv.notaLlamada}
+                </Fila>
               )}
-
-              <div className={`${REJILLA} gap-y-[18px]`}>
-                <Rotulo className="pt-[7px]">👤 Pregunta por</Rotulo>
-                <div className="min-w-0">
-                  {dueno?.nombre ? (
-                    <>
-                      <span
-                        className={`text-[22px] leading-[1.15] font-semibold tracking-[-0.01em] ${
-                          dueno.confianza === 'baja' ? 'underline decoration-f-ojo decoration-dotted underline-offset-[5px]' : ''
-                        }`}
-                      >
-                        {dueno.nombre}
-                      </span>
-                      <div className="mt-[5px] flex flex-wrap items-center gap-x-3.5 gap-y-1 text-[14px]">
-                        {dueno.cargo && <span className="text-f-tinta-3">{dueno.cargo}</span>}
-                        {confianza && (
-                          <span className={`flex items-center gap-1.5 text-[13px] font-semibold ${confianza.tinta}`}>
-                            <span className="tracking-[1px]">
-                              {'●'.repeat(confianza.puntos)}
-                              <span className="opacity-30">{'●'.repeat(3 - confianza.puntos)}</span>
-                            </span>
-                            {confianza.texto}
-                            <span className="font-normal text-f-tenue">{confianza.porque}</span>
-                          </span>
-                        )}
-                      </div>
-                    </>
-                  ) : (
-                    <>
-                      <span className="text-[22px] leading-[1.15] font-semibold text-f-tinta-2">el encargado</span>
-                      <div className="mt-[5px] text-[14px] text-f-tenue">
-                        {inv ? 'La investigación no encontró ningún nombre.' : 'Sin investigar: no hay nombre de dueño.'}
-                      </div>
-                    </>
-                  )}
-                  {telefono && (
-                    <div className="mt-1 text-[13px] text-f-tenue">
-                      {telefono === 'movil'
-                        ? '📱 Es un móvil: seguramente lo coge el dueño.'
-                        : '☎️ Es un fijo: puede cogerlo cualquiera del negocio.'}
-                    </div>
-                  )}
-                </div>
-
-                {inv?.notaLlamada && (
-                  <>
-                    <Rotulo className="pt-[3px]">💬 Para abrir</Rotulo>
-                    <p className="m-0 max-w-[660px] text-[16px] leading-[1.5] text-pretty">{inv.notaLlamada}</p>
-                  </>
+              {inv && inv.seDedicaA.length > 0 && (
+                <Fila icono="wrench" rotulo="Hace">
+                  <span className="t2">{inv.seDedicaA.join(' · ')}</span>
+                </Fila>
+              )}
+              <Fila icono="pulse" rotulo="Su web">
+                <span className="t2">
+                  {inv?.evaluacionWeb && (inv.evaluacionWeb.problemas.length > 0 || inv.evaluacionWeb.anio)
+                    ? [inv.evaluacionWeb.anio ? `de ${inv.evaluacionWeb.anio}` : null, ...inv.evaluacionWeb.problemas].filter(Boolean).join(' · ')
+                    : negocio.web
+                      ? sinEsquema(negocio.web)
+                      : inv?.web.tiene === 'solo_redes'
+                        ? `No tiene. ${inv.web.urls.map(sinEsquema).join(' · ')}`
+                        : 'No tiene.'}
+                </span>
+              </Fila>
+              <Fila icono="mail" rotulo="Email">
+                {metricas && metricas.emails.length > 0 ? (
+                  <span className="mono t2">{metricas.emails.slice(0, 2).join(' · ')}</span>
+                ) : (
+                  <span className="tn">—</span>
                 )}
+              </Fila>
+              <Fila icono="clock" rotulo="Cuándo" ultima={!(inv && inv.avisos.length > 0)}>
+                <span className={noLlamar ? 't2' : 'tn'}>{noLlamar ?? 'Google no da horario: llama y averígualo.'}</span>
+              </Fila>
+              {inv && inv.avisos.length > 0 && (
+                <Fila icono="alert" rotulo="Ojo" ultima ojo>
+                  {inv.avisos.map((a) => (
+                    <div key={a}>{a}</div>
+                  ))}
+                </Fila>
+              )}
+            </dl>
 
-                {inv && inv.seDedicaA.length > 0 && (
-                  <>
-                    <Rotulo className="pt-0.5">🔧 Hace</Rotulo>
-                    <span className="text-[15px] leading-[1.45] text-pretty text-f-tinta-2">{inv.seDedicaA.join(' · ')}</span>
-                  </>
-                )}
-
-                {inv?.evaluacionWeb && (inv.evaluacionWeb.problemas.length > 0 || inv.evaluacionWeb.anio) && (
-                  <>
-                    <Rotulo className="pt-0.5">🩺 Su web</Rotulo>
-                    <span className="text-[15px] leading-[1.45] text-pretty text-f-tinta-2">
-                      {[
-                        inv.evaluacionWeb.anio ? `de ${inv.evaluacionWeb.anio}` : null,
-                        ...inv.evaluacionWeb.problemas,
-                      ]
-                        .filter(Boolean)
-                        .join(' · ')}
-                    </span>
-                  </>
-                )}
-
-                {metricas && metricas.emails.length > 0 && (
-                  <>
-                    <Rotulo className="pt-0.5">✉️ Email</Rotulo>
-                    <span className={`${MONO} text-[15px] leading-[1.45] text-f-tinta-2`}>{metricas.emails.slice(0, 2).join(' · ')}</span>
-                  </>
-                )}
-
-                {(noLlamar || !negocio.horario) && (
-                  <>
-                    <Rotulo className="pt-0.5">🕐 Cuándo</Rotulo>
-                    <span className={`text-[15px] leading-[1.45] ${noLlamar ? 'text-f-tinta-2' : 'text-f-tenue'}`}>
-                      {noLlamar ?? 'Google no da horario: llama y averígualo.'}
-                    </span>
-                  </>
-                )}
-
-                {inv && inv.avisos.length > 0 && (
-                  <>
-                    <Rotulo className="pt-0.5">⚠️ Ojo</Rotulo>
-                    <div className="flex flex-col gap-1 text-[15px] leading-[1.45] text-f-ojo">
-                      {inv.avisos.map((a) => (
-                        <span key={a}>{a}</span>
-                      ))}
-                    </div>
-                  </>
-                )}
-              </div>
-            </div>
+            <Timeline eventos={eventos} quedaste={quedaste} />
 
             {/* Pestañas */}
-            <div role="tablist" className="flex flex-none gap-0.5 border-b border-f-linea px-5">
-              {pestanas.map((p) => (
-                <button
-                  key={p.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={pestana === p.id}
-                  onClick={() => setPestana(p.id)}
-                  className={`-mb-px flex h-11 cursor-pointer items-center gap-1.5 border-b-2 px-2.5 text-[14px] hover:text-f-tinta ${
-                    pestana === p.id ? 'border-f-tinta font-semibold text-f-tinta' : 'border-transparent font-medium text-f-tinta-3'
-                  }`}
-                >
-                  {p.etiqueta}
-                  {p.cuenta && <span className={`${MONO} text-[12px] font-normal text-f-tenue`}>{p.cuenta}</span>}
-                </button>
-              ))}
-            </div>
-
-            <div className="min-h-0 flex-1 overflow-y-auto px-7 pt-5 pb-7">
-              {pestana === 'investigacion' && (
-                <PanelInvestigacion
-                  investigacion={inv}
-                  crudos={negocio.crudos}
-                  crudosAbiertos={crudos}
-                  alternarCrudos={() => setCrudos((c) => !c)}
-                />
-              )}
-              {pestana === 'web' && <PanelWeb metricas={metricas} leadKey={negocio.leadKey} />}
-              {pestana === 'fotos' && <PanelFotos fotos={negocio.fotos} leadKey={negocio.leadKey} fichaGoogle={negocio.fichaGoogle} appLocal={negocio.appLocal} />}
-              {pestana === 'resenas' && <PanelResenas resenas={negocio.resenas} nota={nota} nResenas={negocio.nResenas} />}
-              {pestana === 'horario' && (
-                <PanelHorario horario={negocio.horario} atributos={negocio.atributos} diaActual={reloj.dia} />
+            <div className="card" style={{ overflow: 'clip' }}>
+              <div role="tablist" style={{ display: 'flex', gap: 2, padding: '0 8px', borderBottom: '1px solid var(--f-linea)', overflowX: 'auto' }}>
+                {pestanas.map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={pestana === p.id}
+                    className={pestana === p.id ? 'ptab on' : 'ptab'}
+                    onClick={() => setPestana(p.id)}
+                  >
+                    <Ic n={p.icono} t="s" />
+                    {p.etiqueta}
+                    {p.cuenta && <span className="mono tn">{p.cuenta}</span>}
+                  </button>
+                ))}
+              </div>
+              {pestana === 'investigacion' &&
+                (inv ? (
+                  <dl style={{ margin: 0 }}>
+                    {inv.otrosNombres.length > 0 && (
+                      <Fila icono="user" rotulo="Si no está">
+                        <span className="t2">{inv.otrosNombres.map((n) => (n.contexto ? `${n.nombre} (${n.contexto})` : n.nombre)).join('. ')}</span>
+                      </Fila>
+                    )}
+                    {(inv.formaJuridica || inv.cif) && (
+                      <Fila icono="building" rotulo="Empresa">
+                        <span className="t2">{[inv.formaJuridica, inv.cif ? `CIF ${inv.cif}` : null].filter(Boolean).join(' · ')}</span>
+                      </Fila>
+                    )}
+                    <Fila icono="globe" rotulo="Web">
+                      <span className="t2">
+                        {inv.web.urls.length > 0
+                          ? inv.web.urls.map((u, i) => (
+                              <span key={u}>
+                                {i > 0 && ' · '}
+                                <a href={u} target="_blank" rel="noopener noreferrer">{sinEsquema(u)} ↗</a>
+                              </span>
+                            ))
+                          : inv.web.tiene === 'no'
+                            ? 'Ninguna con dominio propio.'
+                            : 'Sin comprobar.'}
+                      </span>
+                    </Fila>
+                    {inv.template && (
+                      <Fila icono="grid" rotulo="Template">
+                        <span className="t2">{inv.template}</span>
+                      </Fila>
+                    )}
+                    {inv.notas && (
+                      <Fila icono="file" rotulo="Notas">
+                        <span className="t2">{inv.notas}</span>
+                      </Fila>
+                    )}
+                    {inv.fuentes.length > 0 && (
+                      <Fila icono="link" rotulo="Fuentes">
+                        {inv.fuentes.map((f, i) => (
+                          <span key={f}>
+                            {i > 0 && ' · '}
+                            {esEnlace(f) ? (
+                              <a href={f} target="_blank" rel="noopener noreferrer">{sinEsquema(f).split('/')[0]} ↗</a>
+                            ) : (
+                              <span className="t2">{f}</span>
+                            )}
+                          </span>
+                        ))}
+                      </Fila>
+                    )}
+                    {inv.fecha && (
+                      <Fila icono="hoy" rotulo="Investigado">
+                        <span className="mono t2" style={{ fontSize: 13 }}>{inv.fecha}</span>
+                      </Fila>
+                    )}
+                    <Datoscrudos negocio={negocio} abiertos={crudos} alternar={() => setCrudos((c) => !c)} />
+                  </dl>
+                ) : (
+                  <dl style={{ margin: 0 }}>
+                    <Fila icono="search" rotulo="Investigación">
+                      <span className="tn">Sin investigar: ni dueño, ni web comprobada, ni servicios.</span>
+                    </Fila>
+                    <Datoscrudos negocio={negocio} abiertos={crudos} alternar={() => setCrudos((c) => !c)} />
+                  </dl>
+                ))}
+              {pestana !== 'investigacion' && (
+                <div style={{ padding: 16 }}>
+                  {pestana === 'web' && <PanelWeb metricas={metricas} leadKey={negocio.leadKey} />}
+                  {pestana === 'fotos' && (
+                    <PanelFotos fotos={negocio.fotos} leadKey={negocio.leadKey} fichaGoogle={negocio.fichaGoogle} appLocal={negocio.appLocal} />
+                  )}
+                  {pestana === 'resenas' && <PanelResenas resenas={negocio.resenas} nota={nota} nResenas={negocio.nResenas} />}
+                  {pestana === 'horario' && <PanelHorario horario={negocio.horario} atributos={negocio.atributos} diaActual={reloj.dia} />}
+                </div>
               )}
             </div>
           </div>
 
-          {/* ============================================== Lado derecho */}
-          <div className="flex min-h-0 flex-col border-l border-f-linea bg-f-llamada">
-            <div className={`flex h-20 flex-none items-center gap-3.5 border-b px-5 ${th.fondo} ${th.linea}`}>
-              <span className={`size-3 flex-none rounded-full border-2 ${th.disco} ${th.aro}`} />
-              <div className="flex min-w-0 flex-col gap-[3px]">
-                <span className={`text-[22px] leading-[1.1] font-bold ${th.tinta}`}>{etiquetaEstado}</span>
-                <span className={`${MONO} truncate text-[13px] text-f-tinta-2`}>{detalleCorto(estado)}</span>
+          {/* Columna derecha: en móvil es la hoja «Resultado» */}
+          <div
+            className={
+              hoja
+                ? 'max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:z-40 max-md:max-h-[92dvh] max-md:overflow-auto max-md:rounded-t-[14px] max-md:bg-f-panel max-md:p-3 max-md:pb-7'
+                : 'max-md:hidden'
+            }
+            style={{ flex: '1 1 400px', maxWidth: 440, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 12 }}
+          >
+            {hoja && (
+              <div className="md:hidden" style={{ display: 'flex', alignItems: 'center' }}>
+                <h2 style={{ fontSize: 17, fontWeight: 600 }}>Resultado</h2>
+                <button type="button" className="btn g ico" aria-label="Cerrar" onClick={() => setHoja(false)} style={{ marginLeft: 'auto', width: 40, height: 40 }}>
+                  <Ic n="x" />
+                </button>
               </div>
-              <span className="flex-1" />
-              <span className={`${MONO} text-right text-[12px] leading-[1.5] text-f-tenue`}>
+            )}
+            <div className="card max-md:hidden" style={{ padding: '12px 14px', display: 'flex', alignItems: 'center', gap: 12 }}>
+              <span className={tonoH === 'neutro' ? 'dot' : `dot ${tonoH}`} style={{ width: 10, height: 10 }} />
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontSize: 18, fontWeight: 600, color: tonoH === 'neutro' ? 'var(--f-tinta-2)' : `var(--f-${tonoH})` }}>{etiquetaEstado}</div>
+                <div className="mono tn ell" style={{ fontSize: 12 }}>{detalleCorto(estado)}</div>
+              </div>
+              <div className="mono tn" style={{ fontSize: 12, textAlign: 'right' }}>
                 ahora
                 <br />
                 {reloj.dia.slice(0, 3)} {reloj.hora}
-              </span>
+              </div>
             </div>
-
-            {/* El `key` es cinturón y tirantes: si este panel no se remontara al
-                cambiar de lead, las notas del lead anterior se guardarían contra
-                el siguiente y el control de concurrencia no lo vería — dos leads
-                sin tocar tienen los dos `n_intentos = 0`. */}
-            <PanelToque
+            {/* `key`: un panel nuevo por lead, para que las notas no viajen al siguiente. */}
+            <PanelLlamada
               key={negocio.leadKey}
               negocio={negocio}
-              historico={historico}
               avisar={avisar}
               webMejorable={webMejorable}
               webSugerida={negocio.web ?? inv?.web.urls[0] ?? null}
-              enlaceSiguiente={
-                puesto.siguiente ? enlaceLead(puesto.siguiente, puesto.nicho, puesto.orden, puesto.seccion) : null
-              }
+              enlaceSiguiente={siguiente}
             />
           </div>
         </div>
+      </div>
 
-        {aviso && (
-          <div
-            key={aviso.id}
-            role="status"
-            className="absolute bottom-5 left-1/2 z-20 flex -translate-x-1/2 animate-in items-center gap-2.5 rounded-[8px] bg-f-tinta px-4 py-2.5 text-[13px] font-semibold text-f-panel shadow-[0_10px_30px_var(--sombra)] fade-in slide-in-from-bottom-1"
-          >
-            <span className={`size-2 flex-none rounded-full ${aviso.tono === 'rojo' ? 'bg-f-no' : 'bg-f-si-solido'}`} />
-            {aviso.texto}
+      {hoja && <div className="scrim md:hidden" style={{ position: 'fixed', inset: 0, zIndex: 39 }} onClick={() => setHoja(false)} />}
+
+      {/* Barra inferior móvil */}
+      {!hoja && (
+        <div
+          className="md:hidden"
+          style={{ position: 'fixed', left: 0, right: 0, bottom: 'calc(72px + env(safe-area-inset-bottom))', zIndex: 30, padding: '10px 12px', background: 'var(--f-barra)', borderTop: '1px solid var(--f-linea)', display: 'flex', gap: 8 }}
+        >
+          <button type="button" className="btn p lg" style={{ flex: 1, height: 48 }} onClick={() => setHoja(true)}>
+            Resultado
+          </button>
+        </div>
+      )}
+
+      {aviso && (
+        <div
+          key={aviso.id}
+          role="status"
+          className="float"
+          style={{ position: 'fixed', top: 16, left: '50%', transform: 'translateX(-50%)', zIndex: 60, display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', fontSize: 13 }}
+        >
+          <Ic n={aviso.tono === 'rojo' ? 'x' : 'check'} t="s" className={aviso.tono === 'rojo' ? 'cn' : 'cs'} />
+          {aviso.texto}
+        </div>
+      )}
+    </main>
+  )
+}
+
+function Datoscrudos({ negocio, abiertos, alternar }: { negocio: Negocio; abiertos: boolean; alternar: () => void }) {
+  return (
+    <div className="rg" style={{ borderBottom: 0 }}>
+      <dt>
+        <Ic n="archive" t="s" />
+        Datos crudos
+      </dt>
+      <dd>
+        <button type="button" className="btn g sm" aria-expanded={abiertos} onClick={alternar} style={{ padding: '0 6px' }}>
+          {abiertos ? 'Ocultar ▾' : 'Mostrar ▸'}
+        </button>
+        {abiertos && (
+          <div className="mono" style={{ marginTop: 10, display: 'grid', gridTemplateColumns: 'max-content minmax(0, 1fr)', gap: '4px 18px', fontSize: 12, lineHeight: 1.6 }}>
+            {negocio.crudos.map((r) => (
+              <div key={r.k} style={{ display: 'contents' }}>
+                <span className="tn">{r.k}</span>
+                <span className="t2" style={{ overflowWrap: 'anywhere' }}>{r.v}</span>
+              </div>
+            ))}
           </div>
         )}
-      </div>
-    </main>
+      </dd>
+    </div>
   )
 }

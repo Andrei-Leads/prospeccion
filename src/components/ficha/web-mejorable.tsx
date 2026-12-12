@@ -14,26 +14,28 @@
 
 import { useEffect, useState } from 'react'
 import { MOTIVOS, type Motivo, type WebMejorable } from '@/lib/web-mejorable'
-import type { Tono } from './toque'
+import { Ic } from '@/components/v2/ic'
 
-const MONO = 'font-f-mono'
-const CAMPO =
-  'h-10 w-full rounded-[8px] border border-f-linea bg-f-campo px-3 text-[14px] text-f-tinta outline-none placeholder:text-f-tenue focus:border-f-tenue'
-const AZUL = 'border-azul-borde bg-azul-fondo text-enlace'
+export type Tono = 'verde' | 'rojo'
+
 
 export function BotonWebMejorable({ marca, onAbrir }: { marca: WebMejorable | null; onAbrir: () => void }) {
   return (
     <button
       type="button"
+      className="btn"
       onClick={onAbrir}
-      title="Tiene web, pero rota, anticuada o mala. No cuenta como toque."
-      className={`col-span-2 flex h-10 cursor-pointer items-center justify-center gap-2 rounded-[8px] border px-3 text-[14px] font-semibold transition-[filter] hover:brightness-125 ${
-        marca ? 'border-solid border-enlace bg-azul-fondo text-enlace' : 'border-dashed border-azul-borde bg-transparent text-enlace'
-      }`}
+      style={{
+        width: '100%',
+        height: 40,
+        borderStyle: marca ? 'solid' : 'dashed',
+        borderColor: 'var(--f-enlace)',
+        color: 'var(--f-enlace)',
+        background: 'transparent',
+      }}
     >
-      <span className="truncate">
-        {marca ? `✓ 🌐 Web mejorable · ${MOTIVOS[marca.motivo]}` : '🌐 Web mejorable'}
-      </span>
+      <Ic n="globe" t="s" />
+      <span className="ell">{marca ? `✓ Web mejorable · ${MOTIVOS[marca.motivo]}` : 'Web mejorable'}</span>
     </button>
   )
 }
@@ -42,7 +44,6 @@ export function CajonWebMejorable({
   leadKey,
   marca,
   webSugerida,
-  tope,
   onCerrar,
   onCambio,
   avisar,
@@ -51,8 +52,6 @@ export function CajonWebMejorable({
   marca: WebMejorable | null
   /** La web que ya conocemos (Google o investigación), para no tener que pegarla. */
   webSugerida: string | null
-  /** Dónde empieza el cajón: justo debajo del teléfono, como «Otros». */
-  tope: number
   onCerrar: () => void
   onCambio: (marca: WebMejorable | null) => void
   avisar: (texto: string, tono: Tono) => void
@@ -94,85 +93,45 @@ export function CajonWebMejorable({
 
   return (
     <div
+      className="float"
       role="dialog"
       aria-label="Web mejorable"
-      style={{ top: tope }}
-      className="absolute inset-x-0 bottom-0 z-10 flex min-h-0 flex-col border-t border-f-linea-2 bg-f-hoja shadow-[0_-20px_40px_var(--sombra)]"
+      style={{ position: 'absolute', left: 0, right: 0, bottom: 0, padding: 16, display: 'flex', flexDirection: 'column', gap: 14, zIndex: 8 }}
     >
-      <div className="flex flex-none items-center gap-2.5 px-5 pt-3.5 pb-1">
-        <span className="text-[15px] font-semibold text-enlace">🌐 Web mejorable</span>
-        <span className="flex-1" />
-        <span className={`${MONO} rounded-[4px] border border-f-linea-2 px-[5px] py-px text-[11px] text-f-tenue`}>Esc</span>
-        <button
-          type="button"
-          onClick={onCerrar}
-          aria-label="Cerrar"
-          className="size-8 cursor-pointer rounded-[7px] border border-f-linea-2 text-[14px] text-f-tinta-2 hover:bg-f-alto-3 hover:text-f-tinta"
-        >
-          ✕
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+        <Ic n="globe" className="ce" />
+        <h3 style={{ fontSize: 15, fontWeight: 600 }}>Web mejorable</h3>
+        <span className="kbd" style={{ marginLeft: 'auto' }}>Esc</span>
+        <button type="button" className="btn g ico sm" aria-label="Cerrar" onClick={onCerrar} style={{ width: 28 }}>
+          <Ic n="x" t="s" />
         </button>
       </div>
-
-      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-5 pt-2 pb-5">
-        <span className="text-[13px] text-pretty text-f-tenue">
-          Tiene web, pero se le puede vender una mejor. No cuenta como toque ni cambia la etapa: sale en «🌐 Webs a
-          mejorar» de la lista.
-          {marca && <span className={MONO}> · marcado el {marca.fecha}</span>}
-        </span>
-
-        <div>
-          <span className="mb-2 block text-[13px] font-semibold text-f-tinta-3">¿Qué le pasa?</span>
-          <div className="grid grid-cols-2 gap-2">
-            {(Object.keys(MOTIVOS) as Motivo[]).map((m) => (
-              <button
-                key={m}
-                type="button"
-                onClick={() => setMotivo(m)}
-                className={`flex h-[42px] cursor-pointer items-center rounded-[8px] border px-3 text-left text-[14px] font-semibold ${
-                  motivo === m ? 'border-enlace bg-enlace text-f-panel' : `border-solid ${AZUL} hover:brightness-125`
-                }`}
-              >
-                <span className="truncate">{motivo === m ? `✓ ${MOTIVOS[m]}` : MOTIVOS[m]}</span>
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <label className="block">
-          <span className="mb-2 block text-[13px] font-semibold text-f-tinta-3">Su web</span>
-          <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="ejemplo.es (opcional)" className={`${CAMPO} ${MONO}`} />
-        </label>
-
-        <label className="block">
-          <span className="mb-2 block text-[13px] font-semibold text-f-tinta-3">Nota</span>
-          <textarea
-            value={nota}
-            onChange={(e) => setNota(e.target.value)}
-            placeholder="Qué falla, qué le ofrecerías… (opcional)"
-            className="h-[70px] w-full resize-none rounded-[8px] border border-f-linea bg-f-campo px-3 py-2.5 text-[14px] leading-[1.45] text-f-tinta outline-none placeholder:text-f-tenue focus:border-f-tenue"
-          />
-        </label>
-
-        <div className="flex gap-2">
-          <button
-            type="button"
-            onClick={() => enviar('POST')}
-            disabled={enviando}
-            className="h-10 flex-1 cursor-pointer rounded-[8px] border border-enlace bg-enlace px-4 text-[14px] font-semibold text-f-panel hover:brightness-110 disabled:cursor-wait disabled:opacity-60"
-          >
-            {enviando ? 'Guardando…' : marca ? 'Guardar cambios' : 'Marcar'}
-          </button>
-          {marca && (
-            <button
-              type="button"
-              onClick={() => enviar('DELETE')}
-              disabled={enviando}
-              className="h-10 flex-none cursor-pointer rounded-[8px] border border-f-linea-2 bg-f-alto-2 px-4 text-[14px] font-semibold text-f-tinta-2 hover:text-f-no disabled:cursor-wait disabled:opacity-60"
-            >
-              Quitar marca
+      <p className="t3" style={{ fontSize: 13 }}>No cuenta como toque ni cambia la etapa: sale en «Webs a mejorar».</p>
+      <div>
+        <div className="sh">¿Qué le pasa?</div>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
+          {(Object.keys(MOTIVOS) as Motivo[]).map((m) => (
+            <button key={m} type="button" className={motivo === m ? 'pill on' : 'pill'} aria-pressed={motivo === m} onClick={() => setMotivo(m)}>
+              {MOTIVOS[m]}
             </button>
-          )}
+          ))}
         </div>
+      </div>
+      <div>
+        <label className="sh" style={{ display: 'block' }} htmlFor="suweb">Su web</label>
+        <input id="suweb" className="inp" placeholder="ejemplo.es (opcional)" value={url} onChange={(e) => setUrl(e.target.value)} />
+      </div>
+      <div>
+        <label className="sh" style={{ display: 'block' }} htmlFor="wnota">Nota</label>
+        <textarea id="wnota" className="inp" rows={3} placeholder="Qué falla, qué le ofrecerías… (opcional)" value={nota} onChange={(e) => setNota(e.target.value)} />
+      </div>
+      <div style={{ display: 'flex', gap: 8 }}>
+        <button type="button" className="btn p lg" style={{ flex: 1 }} disabled={enviando} onClick={() => enviar('POST')}>
+          {enviando ? 'Guardando…' : 'Marcar'}
+        </button>
+        <button type="button" className="btn lg" disabled={!marca || enviando} onClick={() => enviar('DELETE')}>
+          Quitar marca
+        </button>
       </div>
     </div>
   )
