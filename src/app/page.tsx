@@ -1,23 +1,17 @@
 /**
- * La portada de siempre: leads SIN web (el gancho de web gratis).
- *
- * Antes redirigía directamente al primer lead de la cola, que quitaba la única
- * decisión que hay que tomar al sentarse: qué oficio se trabaja hoy. Ahora esa
- * decisión es la pantalla. La otra sección, leads con web, está en `/con-web`.
+ * «Hoy» (rediseño v2, opción 2A «lista», 12/12/2026): la pantalla de entrada.
+ * La cola de llamadas Sin web pasó a `/llamar`.
  */
 
-import { Portada } from '@/components/lista/portada'
-import { hayUsuario } from '@/lib/supabase/servidor'
 import { redirect } from 'next/navigation'
+import { hayUsuario } from '@/lib/supabase/servidor'
+import { cargarHoy } from '@/lib/hoy'
+import { PantallaHoy } from '@/components/v2/hoy'
 
 export const dynamic = 'force-dynamic'
 
-export default async function PaginaSinWeb({
-  searchParams,
-}: {
-  searchParams: Promise<{ nicho?: string; orden?: string }>
-}) {
+export default async function PaginaHoy() {
   if (!(await hayUsuario())) redirect('/login')
-  const { nicho, orden } = await searchParams
-  return <Portada seccion="sin_web" nicho={nicho} orden={orden} />
+  const hoy = await cargarHoy()
+  return <PantallaHoy datos={hoy} ahora={new Date().toISOString()} />
 }

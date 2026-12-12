@@ -1,91 +1,45 @@
 'use client'
 
 /**
- * La lista de llamadas: elegir el oficio del día y ver a quién toca llamar.
- *
- * Del lienzo de Claude Design NO se porta la barra de demostración de arriba
- * (los cuatro estados de ejemplo, el selector «hoy / mes 2» y la leyenda de
- * colores): es andamiaje del artboard para poder enseñar los estados sin datos
- * reales. Tampoco el toast de «abriendo ficha», que ahí sustituía a una
- * navegación que el lienzo no podía hacer — aquí la fila navega de verdad.
+ * La cola de llamadas (rediseño v2, 12/12/2026: lienzos «Cola», «Cola
+ * agotada» y «Cola sin oficio»). Elegir el oficio del día y ver a quién toca
+ * llamar. Misma lógica que antes; cambia la piel.
  *
  * La búsqueda se hace en el cliente sobre la lista ya cargada: el oficio más
- * grande son 158 filas, así que no compensa ir al servidor por cada tecla.
+ * grande son unas 400 filas, así que no compensa ir al servidor por cada tecla.
  */
 
 import { createContext, useContext, useMemo, useState } from 'react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { colorHorario, detalleCorto, etiquetaHorario } from '@/lib/horario'
 import { escribirOrden, siguienteOrden, type Campo, type Orden } from '@/lib/orden'
 import type { FilaLista, CitaPendiente, Tramos } from '@/lib/lista'
 import { baseLista, seccionUrl, type Seccion } from '@/lib/seccion'
+import { etiquetaResultado } from '@/lib/resultados'
+import { diaCorto, fechaCorta } from '@/lib/sin-web'
+import { Ic } from '@/components/v2/ic'
 
-/** La sección en la que se está (sin web / con web). La leen todos los enlaces
- *  de esta pantalla, para que ninguno te saque de ella sin querer. */
 const SeccionCtx = createContext<Seccion>('sin_web')
 const useSeccion = () => useContext(SeccionCtx)
 
-/** Enlace a la lista de un oficio dentro de la sección. */
 const enlaceOficio = (seccion: Seccion, nicho: string) => `${baseLista(seccion)}?nicho=${encodeURIComponent(nicho)}`
 
-const MONO = 'font-mono'
-const ROTULO = `${MONO} text-[10.5px] tracking-[.13em] text-apagado uppercase`
+/** Punto del semáforo «Ahora mismo». */
+const PUNTO = { verde: 'dot si', ambar: 'dot ojo', naranja: 'dot na', rojo: 'dot no', gris: 'dot dash' } as const
 
-/** Anchos de columna. Cabecera y filas leen de aquí para no descuadrarse. */
-const COL = {
-  tel: 'w-[136px] flex-none',
-  resenas: 'w-[118px] flex-none',
-  ahora: 'w-[186px] flex-none',
-  senales: 'w-[150px] flex-none',
-  etapa: 'w-[130px] flex-none',
-  compromiso: 'w-[92px] flex-none',
-  web: 'w-[170px] flex-none',
-}
+const ESTILOS = `
+.ni{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;padding:7px 10px;border-radius:6px;color:var(--f-tinta-2)!important;text-decoration:none!important;font-size:13px}
+.ni:hover{background:var(--f-alto)}.ni.on{background:var(--f-alto-2);color:var(--f-tinta)!important}
+.ni .bar{grid-column:1/3;height:2px;background:var(--f-linea);border-radius:1px}.ni .bar i{display:block;height:2px;background:var(--f-si);border-radius:1px}
+.tb td.mono{white-space:nowrap}
+.sb{display:inline-flex;align-items:center;gap:4px;background:none;border:0;padding:0;font:inherit;color:inherit;letter-spacing:inherit;text-transform:inherit;cursor:pointer;text-decoration:none!important}
+.sug{display:flex;flex-direction:column;gap:2px;padding:16px;border-radius:8px;border:1px solid var(--f-linea);background:var(--f-panel);color:var(--f-tinta)!important;text-decoration:none!important;min-width:180px;flex:1}
+.sug:hover{background:var(--f-alto);border-color:var(--f-linea-2)}
+.tb tbody tr{cursor:pointer}
+`
 
-/** Punto del semáforo. El 24 h va hueco y el «sin horario» discontinuo: son los
- *  dos estados que no significan «así de bien/mal está», sino otra cosa. */
-const PUNTO = {
-  verde:   'bg-verde border-verde',
-  ambar:   'bg-ambar border-ambar',
-  naranja: 'bg-naranja border-naranja',
-  rojo:    'bg-rojo border-rojo',
-  gris:    'bg-transparent border-dashed border-gris-borde',
-} as const
-
-const TINTA_ESTADO = {
-  verde:   'text-verde-tinta',
-  ambar:   'text-ambar-tinta',
-  naranja: 'text-naranja-tinta',
-  rojo:    'text-rojo-tinta',
-  gris:    'text-tinta-3',
-} as const
-
-/**
- * Las etapas del embudo, con más contraste cuanto más avanzada.
- *
- * ⚠️ Son las que produce la vista `lead_estado`, no los códigos de resultado.
- *    No se confundan: `no_contesta` y `pide_info` son RESULTADOS de un toque;
- *    la etapa que dejan es `en_cadencia` y `contactado`. `descartado` y
- *    `no_llamar` no llegan aquí —`cola_llamadas` los excluye— pero están para
- *    que ninguna etapa caiga en el estilo por defecto sin querer.
- */
-const ETAPA = {
-  nuevo:              'text-apagado bg-sello border-borde-suave',
-  en_cadencia:        'text-tenue bg-sello border-borde-suave',
-  contactado:         'text-tinta-2 bg-panel-3 border-borde-fuerte',
-  interesado:         'text-verde-tinta bg-verde-fondo border-veredicto-verde-borde',
-  web_en_construccion:'text-enlace bg-azul-fondo border-azul-borde',
-  meet_agendado:      'text-sobre-color bg-verde border-verde',
-  meet_realizado:     'text-sobre-color bg-verde border-verde',
-  cliente:            'text-sobre-tinta bg-tinta border-tinta',
-  upsell_ofrecido:    'text-sobre-tinta bg-tinta border-tinta',
-  upsell_vendido:     'text-sobre-tinta bg-tinta border-tinta',
-  descartado:         'text-rojo bg-rojo-fondo border-rojo-borde',
-  no_llamar:          'text-rojo bg-rojo-fondo border-rojo-borde',
-} as const
-
-const etapaClase = (e: string) =>
-  ETAPA[e as keyof typeof ETAPA] ?? ETAPA.nuevo
+const PILDORA_HOY = { fontSize: 11, fontWeight: 600, color: 'var(--f-lienzo)', background: 'var(--f-no)', padding: '3px 7px', borderRadius: 10 } as const
 
 function url(seccion: Seccion, nicho: string | null, orden: string | null, leadKey?: string) {
   const q = new URLSearchParams()
@@ -102,129 +56,34 @@ function url(seccion: Seccion, nicho: string | null, orden: string | null, leadK
 
 /**
  * Cabecera pulsable. Primer clic: lo mejor arriba. Segundo: al revés. Tercero:
- * se apaga y vuelve el orden de la cola, que es la recomendación del sistema.
- *
- * ⚠️ Es un enlace, no un botón con estado: el orden viaja en la URL porque las
- *    flechas ← → de la ficha tienen que recorrer exactamente esta secuencia.
+ * se apaga y vuelve el orden de la cola. Es un enlace: el orden viaja en la URL
+ * porque las flechas ← → de la ficha recorren exactamente esta secuencia.
  */
-function Cabecera({
-  campo,
-  etiqueta,
-  ancho,
-  nicho,
-  orden,
-}: {
-  campo: Campo
-  etiqueta: string
-  ancho: string
-  nicho: string
-  orden: Orden
-}) {
+function Cabecera({ campo, etiqueta, nicho, orden }: { campo: Campo; etiqueta: string; nicho: string; orden: Orden }) {
   const seccion = useSeccion()
   const activo = orden?.campo === campo
   const siguiente = siguienteOrden(orden, campo)
   const flecha = activo ? (orden.desc ? '↓' : '↑') : '↕'
-
   return (
     <Link
       href={url(seccion, nicho, escribirOrden(siguiente))}
       scroll={false}
-      title={
-        !activo
-          ? `Ordenar por ${etiqueta.toLowerCase()}`
-          : orden.desc
-            ? 'Pulsa otra vez para invertirlo'
-            : 'Pulsa otra vez para volver al orden de la cola'
-      }
-      className={`${ancho} inline-flex items-center gap-1 no-underline ${
-        activo ? 'text-tinta' : 'text-fantasma hover:text-tenue-2'
-      }`}
+      title={!activo ? `Ordenar por ${etiqueta.toLowerCase()}` : orden.desc ? 'Pulsa otra vez para invertirlo' : 'Pulsa otra vez para volver al orden de la cola'}
+      className="sb"
+      style={activo ? { color: 'var(--f-tinta)' } : undefined}
     >
-      {etiqueta}
-      <span className={activo ? 'text-verde' : 'text-borde-fuerte'}>{flecha}</span>
+      {etiqueta} <span aria-hidden="true">{flecha}</span>
     </Link>
   )
 }
 
-/** Barra de progreso del oficio en la barra lateral. Fuera del componente para
- *  que React no la trate como un tipo nuevo en cada render. */
-function BotonOficio({
-  nicho,
-  total,
-  mayor,
-  activo,
-  fuerte,
-}: {
-  nicho: string
-  total: number
-  mayor: number
-  activo: boolean
-  fuerte: boolean
-}) {
-  const seccion = useSeccion()
+function Medidor({ n }: { n: number }) {
+  const ALTOS = [14, 18, 22, 18, 14, 22, 18, 22, 14, 18, 22, 18]
   return (
-    <Link
-      href={enlaceOficio(seccion, nicho)}
-      className={`block w-full rounded-[5px] px-2.5 pt-2 pb-2.5 no-underline ${
-        activo ? 'bg-tinta text-sobre-tinta' : 'text-tinta-3 hover:bg-fila-hover'
-      }`}
-    >
-      <span className="flex w-full items-baseline gap-2">
-        <span className={`flex-1 text-left text-[13.5px] ${activo ? 'font-bold' : 'font-medium'}`}>
-          {nicho}
-        </span>
-        <span
-          className={`${MONO} text-[13px] ${
-            activo ? 'text-sobre-tinta' : fuerte ? 'text-tenue' : 'text-apagado'
-          }`}
-        >
-          {total}
-        </span>
-      </span>
-      <span className="mt-[7px] block h-0.5 w-full rounded-sm bg-sello">
-        <span
-          style={{ width: `${Math.max(2, Math.round((total / mayor) * 100))}%` }}
-          className={`block h-0.5 rounded-sm ${
-            activo ? 'bg-sobre-tinta' : fuerte ? 'bg-verde-medio' : 'bg-pista'
-          }`}
-        />
-      </span>
-    </Link>
-  )
-}
-
-/** Los dos botones de arriba del sidebar: cada uno lleva a su pantalla. */
-function BotonesSeccion({ seccion, totales }: { seccion: Seccion; totales: Record<Seccion, number> }) {
-  const botones: { s: Seccion; etiqueta: string; sub: string }[] = [
-    { s: 'sin_web', etiqueta: 'Sin web', sub: 'web gratis' },
-    { s: 'con_web', etiqueta: 'Con web', sub: 'rediseño' },
-  ]
-  return (
-    <div className="grid flex-none grid-cols-2 gap-1.5 border-b border-borde-suave px-3 pt-3 pb-3">
-      {botones.map((b) => {
-        const activo = b.s === seccion
-        return (
-          <Link
-            key={b.s}
-            href={baseLista(b.s)}
-            aria-current={activo ? 'page' : undefined}
-            className={`flex flex-col gap-0.5 rounded-[5px] border px-2.5 py-2 no-underline ${
-              activo ? 'border-tinta bg-tinta text-sobre-tinta' : 'border-borde-suave text-tinta-3 hover:border-tenue-3'
-            }`}
-          >
-            <span className="flex items-baseline justify-between gap-2">
-              <span className={`text-[13.5px] whitespace-nowrap ${activo ? 'font-bold' : 'font-medium'}`}>
-                {b.s === 'con_web' ? '🌐 ' : ''}
-                {b.etiqueta}
-              </span>
-              <span className={`${MONO} text-[12px] ${activo ? '' : 'text-apagado'}`}>{totales[b.s]}</span>
-            </span>
-            <span className={`${MONO} text-[10px] tracking-[.08em] uppercase ${activo ? 'opacity-70' : 'text-fantasma'}`}>
-              {b.sub}
-            </span>
-          </Link>
-        )
-      })}
+    <div aria-label={`${n} toques hoy`} style={{ display: 'flex', alignItems: 'flex-end', gap: 3, height: 22 }}>
+      {ALTOS.map((h, i) => (
+        <span key={i} style={{ width: 4, height: i < n ? h : 10, borderRadius: 1, background: i < n ? 'var(--f-si)' : 'var(--f-linea-2)' }} />
+      ))}
     </div>
   )
 }
@@ -232,13 +91,13 @@ function BotonesSeccion({ seccion, totales }: { seccion: Seccion; totales: Recor
 export function ListaLlamadas(props: Parameters<typeof Pantalla>[0] & { seccion: Seccion }) {
   return (
     <SeccionCtx.Provider value={props.seccion}>
+      <style>{ESTILOS}</style>
       <Pantalla {...props} />
     </SeccionCtx.Provider>
   )
 }
 
 function Pantalla({
-  totales,
   tramos,
   nicho,
   filas,
@@ -246,9 +105,7 @@ function Pantalla({
   orden,
   ordenUrl,
   toquesHoy,
-  ahora,
 }: {
-  /** Pendientes de cada sección, para los botones del sidebar. */
   totales: Record<Seccion, number>
   tramos: Tramos
   /** null = todavía no se ha elegido oficio. */
@@ -256,13 +113,12 @@ function Pantalla({
   filas: FilaLista[]
   agenda: CitaPendiente[]
   orden: Orden
-  /** El mismo orden en forma de URL, para colgarlo de los enlaces. */
   ordenUrl: string | null
   toquesHoy: number
-  /** «lun 31 ago · 10:20», ya formateado en el servidor. */
   ahora: string
 }) {
   const seccion = useSeccion()
+  const conWeb = seccion === 'con_web'
   const [busqueda, setBusqueda] = useState('')
   const [soloEmail, setSoloEmail] = useState(false)
 
@@ -270,8 +126,7 @@ function Pantalla({
     const q = busqueda.trim().toLowerCase()
     const base = soloEmail ? filas.filter((f) => f.metricas?.email) : filas
     if (!q) return base
-    // Con tres dígitos o más se busca por teléfono: es el caso de «me devuelven
-    // la llamada y solo tengo el número en la pantalla del móvil».
+    // Con tres dígitos o más se busca por teléfono.
     const digitos = q.replace(/\D/g, '')
     const aguja = digitos.length >= 3 ? digitos : q
     return base.filter((f) => f.buscable.includes(aguja))
@@ -280,255 +135,215 @@ function Pantalla({
   const buscando = busqueda.trim().length > 0 || soloEmail
   const agotado = nicho !== null && filas.length === 0
   const sinResultados = buscando && visibles.length === 0 && filas.length > 0
+  const nOficios = tramos.tanda.length + tramos.corta.length + tramos.residuales.length
+
+  const explicacion = orden
+    ? orden.campo === 'resenas'
+      ? orden.desc
+        ? 'mejor valorados primero · sin reseñas al final'
+        : 'peor valorados primero · sin reseñas al final'
+      : orden.desc
+        ? 'abiertos primero · sin horario al final'
+        : 'cerrados primero · sin horario al final'
+    : conWeb
+      ? 'compromisos, luego web mejorable, luego por nota'
+      : 'ordenados por compromiso y luego por nota'
 
   return (
-    <main className="flex min-h-screen flex-col items-center gap-3.5 bg-lienzo px-[22px] pt-[22px] pb-10">
-      <div className="flex h-[920px] w-[1560px] flex-col overflow-hidden border border-border bg-card">
-        {/* ------------------------------------------------------- La barra */}
-        <header className="flex h-14 flex-none items-center justify-between border-b border-borde-suave bg-barra pr-[18px] pl-5">
-          <div className={`${MONO} flex items-center gap-3.5 text-[11px] tracking-[.08em] text-tenue-2`}>
-            <span className="font-semibold tracking-[.16em] text-tinta uppercase">Prospección</span>
-            <span className="text-fantasma">·</span>
-            <span>{ahora}</span>
-            <span className="text-fantasma">·</span>
-            <span>{tramos.totalPendientes} pendientes</span>
+    <main style={{ display: 'flex', flexDirection: 'column', minHeight: '100dvh' }}>
+      {/* ───────────── La barra ───────────── */}
+      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 24, padding: '14px 24px', borderBottom: '1px solid var(--f-linea)', background: 'var(--f-barra)' }}>
+        <div>
+          <div className="lbl">Llamar · {conWeb ? 'Con web' : 'Sin web'}</div>
+          <div className="mono" style={{ fontSize: 15, marginTop: 2 }}>
+            {tramos.totalPendientes.toLocaleString('es-ES')} <span className="tn">pendientes</span>
           </div>
-          <div className="flex items-center gap-3.5">
-            {/* Kanban de los leads con web (02/12/2026). */}
-            <Link
-              href="/tickets"
-              className="rounded-[4px] border border-borde-fuerte bg-panel px-2.5 py-[5px] text-[12.5px] text-tinta-2 no-underline hover:border-tenue-2"
-            >
-              Tickets
-            </Link>
-            <Link
-              href={seccion === 'con_web' ? '/webs-mejorables?desde=con-web' : '/webs-mejorables'}
-              className="mr-2 rounded-[4px] border border-azul-borde bg-azul-fondo px-2.5 py-[5px] text-[12.5px] text-enlace no-underline hover:border-enlace"
-            >
-              🌐 Webs a mejorar
-            </Link>
-            <div className="flex h-[22px] items-end gap-[3px]">
-              {Array.from({ length: 12 }, (_, i) => (
-                <span
-                  key={i}
-                  style={{ height: i < toquesHoy ? `${14 + (i % 3) * 4}px` : '10px' }}
-                  className={`w-[7px] rounded-[1.5px] ${i < toquesHoy ? 'bg-verde' : 'bg-pista-2'}`}
-                />
-              ))}
-            </div>
-            <div className="flex items-baseline gap-2">
-              <span
-                className={`${MONO} text-[26px] leading-none font-medium ${
-                  toquesHoy > 0 ? 'text-tinta' : 'text-tenue'
-                }`}
-              >
-                {toquesHoy}
-              </span>
-              <div className="flex flex-col gap-px">
-                <span className={`${MONO} text-[10.5px] tracking-[.13em] text-tenue-2 uppercase`}>
-                  toques hoy
-                </span>
-                <span className="text-[11.5px] text-apagado">
-                  {toquesHoy > 0 ? 'sigue la tanda' : 'tanda sin empezar'}
-                </span>
-              </div>
-            </div>
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginLeft: 'auto' }}>
+          <Medidor n={toquesHoy} />
+          <div className="mono" style={{ fontSize: 30, fontWeight: 500, lineHeight: 1 }}>{toquesHoy}</div>
+          <div>
+            <div className="lbl" style={{ color: 'var(--f-tinta-2)' }}>Toques hoy</div>
+            <div className="tn" style={{ fontSize: 12 }}>{toquesHoy > 0 ? 'sigue la tanda' : 'tanda sin empezar'}</div>
           </div>
-        </header>
+        </div>
+        <Link href={conWeb ? '/webs-mejorables?desde=con-web' : '/webs-mejorables'} className="btn g sm">
+          <Ic n="globe" t="s" />
+          Webs a mejorar
+        </Link>
+      </div>
 
-        <div className="flex min-h-0 flex-1">
-          {/* --------------------------------------------- Los oficios */}
-          <nav className="flex w-[272px] min-h-0 flex-none flex-col border-r border-borde-suave bg-lateral">
-            <BotonesSeccion seccion={seccion} totales={totales} />
-            <div className="flex flex-none flex-col gap-[3px] px-4 pt-[15px] pb-[11px]">
-              <span className={ROTULO}>Oficio de hoy</span>
-              <span className="text-[12.5px] text-pretty text-tenue-2">
-                {tramos.tanda.length + tramos.corta.length + tramos.residuales.length} oficios · lo
-                demás depende de esto
-              </span>
-            </div>
-
-            <div className="flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto px-3 pb-4">
-              {[
-                { nombre: 'Para una tanda entera', items: tramos.tanda, fuerte: true },
-                { nombre: 'Cola corta · un rato', items: tramos.corta, fuerte: false },
-              ]
-                .filter((g) => g.items.length > 0)
-                .map((g) => (
-                  <div key={g.nombre} className="flex flex-col gap-[5px]">
-                    <div className="flex items-center gap-2 px-1">
-                      <span className={`${MONO} text-[9.5px] tracking-[.14em] text-fantasma uppercase`}>
-                        {g.nombre}
-                      </span>
-                      <span className="h-px flex-1 bg-sello" />
-                    </div>
-                    {g.items.map((o) => (
-                      <BotonOficio
-                        key={o.nicho}
-                        nicho={o.nicho}
-                        total={o.total}
-                        mayor={tramos.mayor}
-                        activo={o.nicho === nicho}
-                        fuerte={g.fuerte}
-                      />
-                    ))}
-                  </div>
-                ))}
-
-              {tramos.residuales.length > 0 && (
-                <div className="flex flex-col gap-1.5">
-                  <div className="flex items-center gap-2 px-1">
-                    <span className={`${MONO} text-[9.5px] tracking-[.14em] text-fantasma uppercase`}>
-                      Residuales · {tramos.totalResiduales} leads
-                    </span>
-                    <span className="h-px flex-1 bg-sello" />
-                  </div>
-                  <div className="flex flex-wrap gap-[5px] px-1">
-                    {tramos.residuales.map((o) => (
-                      <Link
-                        key={o.nicho}
-                        href={enlaceOficio(seccion, o.nicho)}
-                        className={`inline-flex items-baseline gap-1.5 rounded-[3px] border px-[7px] py-[3px] text-[11.5px] no-underline ${
-                          o.nicho === nicho
-                            ? 'border-tinta bg-tinta text-sobre-tinta'
-                            : 'border-borde-suave text-tenue-2 hover:border-tenue-3'
-                        }`}
-                      >
-                        <span>{o.nicho}</span>
-                        <span className={`${MONO} ${o.nicho === nicho ? '' : 'text-fantasma'}`}>
-                          {o.total}
-                        </span>
-                      </Link>
-                    ))}
-                  </div>
-                  <span className="px-1 text-[11.5px] text-pretty text-fantasma">
-                    Menos de 4 leads: no dan para una tanda, se llaman de propina.
+      <div style={{ display: 'flex', flexWrap: 'wrap', flex: 1 }}>
+        {/* ───────────── Los oficios ───────────── */}
+        <aside
+          aria-label="Oficio de hoy"
+          style={{ flex: '1 1 248px', maxWidth: 280, borderRight: '1px solid var(--f-linea)', padding: '18px 12px', display: 'flex', flexDirection: 'column', gap: 4, background: 'var(--f-panel)' }}
+        >
+          <div style={{ padding: '0 10px 10px' }}>
+            <div className="lbl" style={{ color: 'var(--f-tinta)' }}>Oficio de hoy</div>
+            <div className="tn" style={{ fontSize: 12, marginTop: 2 }}>{nOficios} oficios · lo demás depende de esto</div>
+          </div>
+          {tramos.tanda.length > 0 && (
+            <>
+              <div className="lbl" style={{ padding: '8px 10px 4px', fontSize: 10 }}>Para una tanda entera</div>
+              {tramos.tanda.map((o) => (
+                <Link key={o.nicho} href={enlaceOficio(seccion, o.nicho)} className={o.nicho === nicho ? 'ni on' : 'ni'} aria-current={o.nicho === nicho ? 'true' : undefined}>
+                  <span>{o.nicho}</span>
+                  <span className="mono">{o.total}</span>
+                  <span className="bar">
+                    <i style={{ width: `${Math.max(2, Math.round((o.total / Math.max(1, tramos.mayor)) * 100))}%` }} />
                   </span>
-                </div>
-              )}
-            </div>
-          </nav>
+                </Link>
+              ))}
+            </>
+          )}
+          {tramos.corta.length > 0 && (
+            <>
+              <div className="lbl" style={{ padding: '14px 10px 4px', fontSize: 10 }}>Cola corta · un rato</div>
+              {tramos.corta.map((o) => (
+                <Link key={o.nicho} href={enlaceOficio(seccion, o.nicho)} className={o.nicho === nicho ? 'ni on' : 'ni'} aria-current={o.nicho === nicho ? 'true' : undefined}>
+                  <span>{o.nicho}</span>
+                  <span className="mono">{o.total}</span>
+                </Link>
+              ))}
+            </>
+          )}
+          {/* Un oficio agotado no sale en los tramos: se añade para que se vea dónde estás. */}
+          {agotado && !tramos.residuales.some((o) => o.nicho === nicho) && (
+            <Link href={enlaceOficio(seccion, nicho)} className="ni on" aria-current="true">
+              <span>{nicho}</span>
+              <span className="mono">0</span>
+            </Link>
+          )}
+          {tramos.residuales.length > 0 && (
+            <>
+              <div className="lbl" style={{ padding: '14px 10px 6px', fontSize: 10 }}>Residuales · {tramos.totalResiduales} leads</div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, padding: '0 10px' }}>
+                {tramos.residuales.map((o) => (
+                  <Link key={o.nicho} href={enlaceOficio(seccion, o.nicho)} className={o.nicho === nicho ? 'chip solid' : 'chip'} style={{ height: 26, textDecoration: 'none' }}>
+                    {o.nicho} {o.total}
+                  </Link>
+                ))}
+              </div>
+              <p className="tn" style={{ fontSize: 12, padding: '8px 10px 0' }}>Menos de 4 leads: no dan para una tanda, se llaman de propina.</p>
+            </>
+          )}
+        </aside>
 
-          {/* ------------------------------------------------- El contenido */}
-          <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-            {nicho === null ? (
-              <SinElegir tramos={tramos} />
-            ) : (
-              <>
-                <div className="flex flex-none items-end justify-between gap-6 border-b border-borde-suave px-5 pt-[17px] pb-3.5">
-                  <div className="flex min-w-0 items-baseline gap-[13px]">
-                    <h1 className="m-0 text-[30px] leading-none font-bold tracking-[-.02em]">
-                      {nicho}
-                    </h1>
-                    {seccion === 'con_web' && (
-                      <span className="rounded-[3px] border border-azul-borde bg-azul-fondo px-2 py-[3px] text-[12px] text-enlace">
-                        🌐 con web
-                      </span>
-                    )}
-                    <span className={`${MONO} text-sm text-tenue`}>
-                      {filas.length} {filas.length === 1 ? 'pendiente' : 'pendientes'}
-                    </span>
-                    <span className="text-[13px] text-apagado">
-                      {agotado
-                        ? 'ninguno disponible ahora mismo'
-                        : orden
-                          ? orden.campo === 'resenas'
-                            ? orden.desc
-                              ? 'mejor valorados primero · sin reseñas al final'
-                              : 'peor valorados primero · sin reseñas al final'
-                            : orden.desc
-                              ? 'abiertos primero · sin horario al final'
-                              : 'cerrados primero · sin horario al final'
-                          : filas.length === 1
-                            ? 'el oficio entero cabe en una fila'
-                            : seccion === 'con_web'
-                              ? 'compromisos, luego 🌐 web mejorable, luego por nota'
-                              : 'ordenados por compromiso y luego por nota'}
-                    </span>
-                  </div>
-                  <div className="flex flex-none items-center gap-2.5">
-                    {buscando && (
-                      <span className={`${MONO} text-[11.5px] text-tenue-2`}>
-                        {visibles.length} de {filas.length}
-                      </span>
-                    )}
-                    {seccion === 'con_web' && (
-                      <button
-                        type="button"
-                        onClick={() => setSoloEmail((v) => !v)}
-                        aria-pressed={soloEmail}
-                        className={`rounded-[5px] border px-3 py-2.5 text-[13px] ${
-                          soloEmail ? 'border-tinta bg-tinta font-semibold text-sobre-tinta' : 'border-input bg-panel text-tenue hover:border-borde-foco'
-                        }`}
-                      >
-                        ✉ Solo con email
-                      </button>
-                    )}
-                    <input
-                      value={busqueda}
-                      onChange={(e) => setBusqueda(e.target.value)}
-                      placeholder="Nombre, teléfono o dueño…"
-                      className="w-[296px] rounded-[5px] border border-input bg-panel px-3 py-2.5 text-[13.5px] text-tinta outline-none focus:border-borde-foco"
-                    />
+        {/* ───────────── El contenido ───────────── */}
+        <section style={{ flex: '999 1 640px', minWidth: 0, padding: '20px 24px', display: 'flex', flexDirection: 'column', gap: agotado ? 16 : 14 }}>
+          {nicho === null ? (
+            <SinElegir tramos={tramos} />
+          ) : (
+            <>
+              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', gap: '12px 20px' }}>
+                <div>
+                  <h1 style={{ fontSize: 24, fontWeight: 600, letterSpacing: '-0.01em' }}>{nicho}</h1>
+                  <div className="mono tn" style={{ fontSize: 12, marginTop: 2 }}>
+                    {filas.length} {filas.length === 1 ? 'pendiente' : 'pendientes'} · {explicacion}
+                    {buscando && ` · ${visibles.length} de ${filas.length}`}
                   </div>
                 </div>
-
-                {!agotado && (
-                  <div
-                    className={`${MONO} flex flex-none items-center gap-3.5 border-b border-borde-suave bg-lateral px-5 py-[7px] text-[9.5px] tracking-[.13em] text-fantasma uppercase`}
-                  >
-                    <span className="min-w-0 flex-1">Negocio</span>
-                    {seccion === 'con_web' && <span className={COL.web}>Web</span>}
-                    <span className={COL.tel}>Teléfono</span>
-                    <Cabecera campo="resenas" etiqueta="Reseñas" ancho={COL.resenas} nicho={nicho} orden={orden} />
-                    <Cabecera campo="abierto" etiqueta="Ahora mismo" ancho={COL.ahora} nicho={nicho} orden={orden} />
-                    <span className={COL.senales}>Señales</span>
-                    <span className={COL.etapa}>Etapa</span>
-                    <span className={COL.compromiso}>Compromiso</span>
-                    <span className="w-[18px] flex-none" />
-                  </div>
+                {conWeb && (
+                  <button type="button" className={soloEmail ? 'pill on' : 'pill'} aria-pressed={soloEmail} style={{ marginLeft: 'auto' }} onClick={() => setSoloEmail((v) => !v)}>
+                    <Ic n="mail" t="s" />
+                    Solo con email
+                  </button>
                 )}
+                <label style={{ marginLeft: conWeb ? undefined : 'auto', position: 'relative', width: conWeb ? 260 : 280 }}>
+                  <span style={{ position: 'absolute', left: 10, top: 9 }} className="tn">
+                    <Ic n="search" t="s" />
+                  </span>
+                  <input
+                    className="inp"
+                    placeholder="Nombre, teléfono o dueño…"
+                    aria-label="Buscar en la lista"
+                    value={busqueda}
+                    onChange={(e) => setBusqueda(e.target.value)}
+                    style={{ paddingLeft: 32 }}
+                  />
+                </label>
+              </div>
 
-                <div className="min-h-0 flex-1 overflow-y-auto">
-                  {visibles.map((f) => (
-                    <Fila key={f.leadKey} f={f} nicho={nicho} ordenUrl={ordenUrl} />
-                  ))}
+              {agotado ? (
+                <Agotado agenda={agenda} tramos={tramos} nicho={nicho} />
+              ) : (
+                <>
+                  {!sinResultados && (
+                    <div className="card" style={{ overflowX: 'auto' }}>
+                      <table className="tb" style={{ minWidth: conWeb ? 1140 : 980 }}>
+                        <thead>
+                          <tr>
+                            <th scope="col" style={{ width: conWeb ? '24%' : '29%' }}>Negocio</th>
+                            {conWeb && <th scope="col" style={{ width: '13%' }}>Web</th>}
+                            <th scope="col" style={{ width: '11%' }}>Teléfono</th>
+                            <th scope="col" style={{ width: '10%' }}>
+                              <Cabecera campo="resenas" etiqueta="Reseñas" nicho={nicho} orden={orden} />
+                            </th>
+                            <th scope="col" style={{ width: '14%' }}>
+                              <Cabecera campo="abierto" etiqueta="Ahora mismo" nicho={nicho} orden={orden} />
+                            </th>
+                            <th scope="col" style={{ width: '15%' }}>Señales</th>
+                            <th scope="col" style={{ width: '10%' }}>Etapa</th>
+                            <th scope="col" style={{ width: '9%' }}>Próximo paso</th>
+                            <th scope="col" style={{ width: '2%' }}>
+                              <span style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden' }}>Abrir</span>
+                            </th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {visibles.map((f) => (
+                            <Fila key={f.leadKey} f={f} nicho={nicho} ordenUrl={ordenUrl} />
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
 
-                  {/* El cierre solo tiene sentido sobre la lista entera: bajo
-                      tres resultados de una búsqueda diría una mentira. */}
-                  {!agotado && !buscando && filas.length > 0 && filas.length <= 3 && (
-                    <FinDeLista nicho={nicho} n={filas.length} tramos={tramos} />
+                  {/* El cierre solo tiene sentido sobre la lista entera. */}
+                  {!buscando && filas.length > 0 && filas.length <= 3 && (
+                    <div className="card" style={{ padding: '18px 20px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12 }}>
+                      <span className="lbl" style={{ color: 'var(--f-tinta)' }}>Fin de la lista</span>
+                      <span className="tn" style={{ fontSize: 13 }}>
+                        {filas.length === 1
+                          ? `Es el único de ${nicho} pendiente: cuélalo entre llamadas de otro oficio.`
+                          : `Son los ${filas.length} únicos de ${nicho} pendientes: cuélalos entre llamadas de otro oficio.`}
+                      </span>
+                      <span style={{ marginLeft: 'auto', display: 'flex', gap: 8 }}>
+                        <OtrosOficios tramos={tramos} excluye={nicho} pequeno />
+                      </span>
+                    </div>
                   )}
 
                   {sinResultados && (
-                    <div className="flex flex-col items-center gap-2 px-5 py-12">
-                      <span className="text-base font-semibold">
+                    <div className="card" style={{ padding: '18px 20px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 12 }}>
+                      <span>
                         {busqueda.trim()
-                          ? `Ningún negocio de este oficio con «${busqueda}»${soloEmail ? ' y con email' : ''}`
+                          ? `Ningún negocio de este oficio con «${busqueda.trim()}»${soloEmail ? ' y con email' : ''}`
                           : 'Ningún negocio de este oficio con email (todavía)'}
-                      </span>
-                      <span className="text-[13.5px] text-tenue-2">
-                        La búsqueda mira nombre, teléfono y posible dueño, solo dentro del oficio elegido.
                       </span>
                       <button
                         type="button"
+                        className="btn sm"
+                        style={{ marginLeft: 'auto' }}
                         onClick={() => {
                           setBusqueda('')
                           setSoloEmail(false)
                         }}
-                        className="mt-1.5 cursor-pointer rounded-[4px] border border-input bg-panel px-3 py-[7px] text-[13px] text-tenue hover:border-tenue-3"
                       >
                         Borrar búsqueda
                       </button>
                     </div>
                   )}
 
-                  {agotado && <Agotado nicho={nicho} agenda={agenda} tramos={tramos} />}
-                </div>
-              </>
-            )}
-          </div>
-        </div>
+                  <p className="tn" style={{ fontSize: 12 }}>
+                    <span className="mono" style={{ ...PILDORA_HOY, padding: '2px 6px' }}>HOY</span> si toca hoy o está vencido; si no, su fecha en ámbar. Filas sin dato al ordenar: siempre al final.
+                  </p>
+                </>
+              )}
+            </>
+          )}
+        </section>
       </div>
     </main>
   )
@@ -536,305 +351,183 @@ function Pantalla({
 
 function Fila({ f, nicho, ordenUrl }: { f: FilaLista; nicho: string; ordenUrl: string | null }) {
   const seccion = useSeccion()
+  const router = useRouter()
+  const href = url(seccion, nicho, ordenUrl, f.leadKey)
   const color = colorHorario(f.horario)
   const { etiqueta } = etiquetaHorario(f.horario)
   const detalle = detalleCorto(f.horario)
   const inv = f.investigacion
+  const antiguo = f.nIntentos > 0 && f.ultimoResultado === 'contactado'
+  const dominio = f.web ? f.web.replace(/^https?:\/\/(www\.)?/, '').replace(/[?#].*$/, '').replace(/\/$/, '') : null
 
   return (
-    <Link
-      href={url(seccion, nicho, ordenUrl, f.leadKey)}
-      className={`relative flex items-center gap-3.5 border-b border-borde-fila py-[11px] pr-5 pl-5 no-underline ${
-        f.urge ? 'bg-fila-urge' : 'hover:bg-fila-hoy'
-      }`}
-    >
-      {f.urge && <span className="absolute inset-y-0 left-0 w-[3px] bg-rojo" />}
-
-      <div className="flex min-w-0 flex-1 flex-col gap-[3px]">
-        <span className="truncate text-[15px] font-semibold tracking-[-.01em] text-tinta">
+    <tr className={f.urge ? 'urg' : undefined} onClick={(e) => !(e.target as HTMLElement).closest('a') && router.push(href)}>
+      <td>
+        <Link href={href} className="ell plain" style={{ display: 'block', color: 'var(--f-tinta)', fontWeight: 600 }}>
           {f.nombre}
-        </span>
-        <span className={`${MONO} truncate text-[11.5px] text-tenue-2`}>
+        </Link>
+        <div className="mono tn ell" style={{ fontSize: 11, marginTop: 2 }}>
           {f.ciudad ?? '—'}
           {inv?.dueno && (
             <>
               {' · '}
-              <span className="font-sans text-[12.5px] text-tinta-2">👤 {inv.dueno}</span>
+              <Ic n="user" t="s" style={{ width: 11, height: 11 }} /> {inv.dueno}
             </>
           )}
-          {inv && inv.seDedicaA.length > 0 && (
-            <span className="font-sans text-[12.5px]"> · {inv.seDedicaA.slice(0, 2).join(', ')}</span>
-          )}
-        </span>
-      </div>
-
-      {seccion === 'con_web' && (
-        <span className={`${COL.web} ${MONO} truncate text-[12.5px] text-enlace`} title={f.web ?? undefined}>
-          {f.web ? f.web.replace(/^https?:\/\/(www\.)?/, '').replace(/[?#].*$/, '').replace(/\/$/, '') : '—'}
-        </span>
-      )}
-      <span className={`${COL.tel} ${MONO} text-sm text-tinta-2`}>{f.telefono ?? '—'}</span>
-
-      <div className={COL.resenas}>
-        {f.nota !== null ? (
-          <span className="inline-flex items-baseline gap-1.5">
-            <span className="text-[14.5px] text-ambar">★</span>
-            <span className={`${MONO} text-sm text-tinta`}>
-              {f.nota.toFixed(1).replace('.', ',')}
-            </span>
-            <span className={`${MONO} text-[11.5px] text-tenue-2`}>({f.nResenas})</span>
-          </span>
-        ) : (
-          /* 🔴 Nunca «★ 0,0»: 124 de los 674 tienen la nota a cero porque no
-             tienen ninguna reseña, no porque estén mal valorados. */
-          <span
-            className={`${MONO} inline-flex rounded-[3px] border border-dashed border-input px-[7px] py-[3px] text-[11px] tracking-[.06em] text-tenue-2 uppercase`}
-          >
-            sin reseñas
-          </span>
-        )}
-      </div>
-
-      <div className={`${COL.ahora} flex items-center gap-2.5`}>
-        <span className={`size-[9px] flex-none rounded-full border ${PUNTO[color]}`} />
-        <div className="flex min-w-0 flex-col gap-px">
-          <span className={`text-[13px] font-semibold ${TINTA_ESTADO[color]}`}>{etiqueta}</span>
-          <span className={`${MONO} truncate text-[11px] text-tenue-2`}>{detalle}</span>
+          {inv && inv.seDedicaA.length > 0 && <> · {inv.seDedicaA.slice(0, 2).join(', ')}</>}
         </div>
-      </div>
-
-      <div className={`${COL.senales} flex flex-wrap gap-1`}>
-        {f.nFotos === 0 ? (
-          /* El gancho es «te monto la web con TUS fotos». En 1 de cada 3 no se
-             puede cumplir, y eso hay que saberlo antes de marcar. */
-          <span className="inline-flex items-center rounded-[3px] border border-naranja-borde bg-naranja-fondo px-1.5 py-0.5 text-[11.5px] text-naranja-tinta">
-            sin fotos propias
+      </td>
+      {seccion === 'con_web' && (
+        <td className="mono ce ell" style={{ fontSize: 12, maxWidth: 0 }} title={f.web ?? undefined}>
+          {dominio ?? '—'}
+        </td>
+      )}
+      <td className="mono">{f.telefono ?? '—'}</td>
+      <td className="mono">
+        {f.nota !== null ? (
+          <>
+            <span className="cst">★</span> {f.nota.toFixed(1).replace('.', ',')} <span className="tn">({f.nResenas})</span>
+          </>
+        ) : (
+          /* 🔴 Nunca «★ 0,0»: sin reseñas no es una nota de cero. */
+          <span className="chip dash">sin reseñas</span>
+        )}
+      </td>
+      <td>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+          <span className={PUNTO[color]} />
+          {etiqueta}
+        </div>
+        {detalle && f.horario.estado !== 'abierto_24h' && (
+          <div className="mono tn" style={{ fontSize: 11, paddingLeft: 14 }}>{detalle}</div>
+        )}
+      </td>
+      <td>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+          {f.nFotos === 0 ? <span className="chip na">sin fotos propias</span> : <span className="chip">{f.nFotos} fotos</span>}
+          {f.respondeResenas && <span className="chip en">✦ responde</span>}
+          {inv?.tieneWeb === 'si' && <span className="chip no">⚠ tiene web</span>}
+          {inv?.calidadWeb && <span className={inv.calidadWeb === 'buena' ? 'chip' : inv.calidadWeb === 'mejorable' ? 'chip na' : 'chip si'}>web {inv.calidadWeb}</span>}
+          {f.metricas?.carga === false && <span className="chip si">no carga</span>}
+          {f.metricas?.nota != null && (
+            <span title="Nota de rendimiento de PageSpeed (móvil)" className={f.metricas.nota >= 90 ? 'chip' : f.metricas.nota >= 50 ? 'chip na' : 'chip no'}>
+              PSI {f.metricas.nota}
+            </span>
+          )}
+          {f.metricas?.email && (
+            <span title={f.metricas.email} className="chip">
+              ✉ email
+            </span>
+          )}
+          {f.webMejorable && <span className="chip en">web mejorable</span>}
+        </div>
+      </td>
+      <td>
+        {antiguo ? (
+          <span className="chip dash t2" title="Resultado que ya no existe. Al llamar, elige Filtro, Aplazado o Lo pensará.">
+            Contactado (antiguo)
           </span>
         ) : (
-          <span
-            className={`${MONO} inline-flex items-center rounded-[3px] border border-borde-suave px-1.5 py-0.5 text-[11px] text-tenue-2`}
-          >
-            {f.nFotos} fotos
-          </span>
+          <span className="chip solid">{etiquetaResultado(f.ultimoResultado, f.nIntentos)}</span>
         )}
-        {f.respondeResenas && (
-          <span className="inline-flex items-center gap-1 rounded-[3px] border border-azul-borde bg-azul-fondo px-1.5 py-0.5 text-[11.5px] text-enlace">
-            ✦ responde
-          </span>
-        )}
-        {/* Google dijo «sin web» y la investigación encontró una: no llamar sin mirarla antes. */}
-        {inv?.tieneWeb === 'si' && (
-          <span className="inline-flex items-center rounded-[3px] border border-veredicto-rojo-borde bg-rojo-fondo px-1.5 py-0.5 text-[11.5px] font-semibold text-rojo-tinta">
-            ⚠ tiene web
-          </span>
-        )}
-        {/* Leads con web investigados: cómo está su web. */}
-        {inv?.calidadWeb && (
-          <span
-            className={`inline-flex items-center rounded-[3px] border px-1.5 py-0.5 text-[11.5px] ${
-              inv.calidadWeb === 'buena'
-                ? 'border-borde-suave text-tenue-2'
-                : inv.calidadWeb === 'mejorable'
-                  ? 'border-naranja-borde bg-naranja-fondo text-naranja-tinta'
-                  : 'border-veredicto-verde-borde bg-verde-fondo font-semibold text-verde-tinta'
-            }`}
-          >
-            web {inv.calidadWeb}
-          </span>
-        )}
-        {/* Medición de su web (scripts/metricas_web.py): nota de PageSpeed y email. */}
-        {f.metricas?.carga === false && (
-          <span className="inline-flex items-center rounded-[3px] border border-veredicto-verde-borde bg-verde-fondo px-1.5 py-0.5 text-[11.5px] font-semibold text-verde-tinta">
-            no carga
-          </span>
-        )}
-        {f.metricas?.nota != null && (
-          <span
-            title="Nota de rendimiento de PageSpeed (móvil)"
-            className={`${MONO} inline-flex items-center rounded-[3px] border px-1.5 py-0.5 text-[11px] ${
-              f.metricas.nota >= 90
-                ? 'border-borde-suave text-tenue-2'
-                : f.metricas.nota >= 50
-                  ? 'border-naranja-borde bg-naranja-fondo text-naranja-tinta'
-                  : 'border-rojo-borde bg-rojo-fondo text-rojo-tinta'
-            }`}
-          >
-            PSI {f.metricas.nota}
-          </span>
-        )}
-        {f.metricas?.email && (
-          <span title={f.metricas.email} className="inline-flex items-center rounded-[3px] border border-borde-suave px-1.5 py-0.5 text-[11.5px] text-tinta-2">
-            ✉ email
-          </span>
-        )}
-        {f.webMejorable && (
-          <span className="inline-flex items-center rounded-[3px] border border-azul-borde bg-azul-fondo px-1.5 py-0.5 text-[11.5px] text-enlace">
-            🌐 web mejorable
-          </span>
-        )}
-      </div>
-
-      <div className={`${COL.etapa} flex items-center gap-[7px]`}>
-        <span
-          className={`${MONO} rounded-[3px] border px-[7px] py-[3px] text-[11px] tracking-[.05em] whitespace-nowrap ${etapaClase(f.etapa)}`}
-        >
-          {f.etapa.replace(/_/g, ' ')}
-        </span>
-        <span className={`${MONO} text-[11.5px] ${f.nIntentos > 0 ? 'text-tenue' : 'text-tenue-3'}`}>
-          ·{f.nIntentos}
-        </span>
-      </div>
-
-      <div className={COL.compromiso}>
-        {f.urge ? (
-          <span
-            className={`${MONO} rounded-[3px] bg-rojo px-2 py-[3px] text-[11.5px] font-semibold tracking-[.08em] text-sobre-color`}
-          >
-            HOY
-          </span>
-        ) : f.compromiso ? (
-          <span className={`${MONO} text-[12.5px] text-ambar`}>{f.compromiso}</span>
-        ) : (
-          <span className={`${MONO} text-[12.5px] text-borde-fuerte`}>—</span>
-        )}
-      </div>
-
-      <span className="w-[18px] flex-none text-right text-base text-tenue-3">›</span>
-    </Link>
+        {f.nIntentos > 0 && <span className="mono tn" style={{ fontSize: 11 }}> ·{f.nIntentos}</span>}
+      </td>
+      <td className={f.urge || f.compromiso ? undefined : 'mono tn'}>
+        {f.urge ? <span className="mono" style={PILDORA_HOY}>HOY</span> : f.compromiso ? <span className="mono co" style={{ fontSize: 12 }}>{f.compromiso}</span> : '—'}
+      </td>
+      <td className="tn">
+        <Ic n="right" t="s" />
+      </td>
+    </tr>
   )
 }
 
-/** Atajos a otros oficios. Se repite en tres sitios, así que vive suelto. */
-function OtrosOficios({ tramos, excluye }: { tramos: Tramos; excluye: string }) {
+function OtrosOficios({ tramos, excluye, pequeno }: { tramos: Tramos; excluye: string; pequeno?: boolean }) {
   const seccion = useSeccion()
   const otros = [...tramos.tanda, ...tramos.corta].filter((o) => o.nicho !== excluye).slice(0, 3)
   return (
-    <div className="flex gap-2">
+    <>
       {otros.map((o) => (
-        <Link
-          key={o.nicho}
-          href={enlaceOficio(seccion, o.nicho)}
-          className="flex items-baseline gap-2.5 rounded-[5px] border border-input bg-panel px-3.5 py-2.5 text-[13.5px] font-semibold text-tinta no-underline hover:border-verde"
-        >
-          <span>{o.nicho}</span>
-          <span className={`${MONO} text-[12.5px] text-verde`}>{o.total}</span>
+        <Link key={o.nicho} href={enlaceOficio(seccion, o.nicho)} className={pequeno ? 'btn sm' : 'btn'}>
+          {o.nicho} {!pequeno && <span className="mono tn">{o.total}</span>}
         </Link>
       ))}
-    </div>
+    </>
   )
 }
 
 function SinElegir({ tramos }: { tramos: Tramos }) {
   const seccion = useSeccion()
   const sugeridos = [...tramos.tanda, ...tramos.corta].slice(0, 3)
+  const nOficios = tramos.tanda.length + tramos.corta.length + tramos.residuales.length
   return (
-    <div className="flex flex-1 flex-col items-center justify-center gap-[26px] p-10">
-      <div className="flex flex-col items-center gap-2.5">
-        <span className="text-3xl font-bold tracking-[-.015em]">
-          {seccion === 'con_web' ? '¿Qué oficio trabajas hoy? · 🌐 con web' : '¿Qué oficio trabajas hoy?'}
-        </span>
-        <span className="max-w-[520px] text-center text-[14.5px] text-pretty text-tenue">
-          Elige uno a la izquierda y aparece su lista. Es la única decisión de esta pantalla.
-        </span>
-      </div>
-      <div className="flex gap-2.5">
+    <div style={{ maxWidth: 760, margin: '60px auto 0', display: 'flex', flexDirection: 'column', gap: 18, width: '100%' }}>
+      <h1 style={{ fontSize: 26, fontWeight: 600 }}>
+        ¿Qué oficio trabajas hoy?{' '}
+        {seccion === 'con_web' && (
+          <span className="ce" style={{ fontSize: 18, fontWeight: 500 }}>
+            · <Ic n="globe" /> con web
+          </span>
+        )}
+      </h1>
+      <p className="t3">Elige uno a la izquierda y aparece su lista. Es la única decisión de esta pantalla.</p>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
         {sugeridos.map((o) => (
-          <Link
-            key={o.nicho}
-            href={enlaceOficio(seccion, o.nicho)}
-            className="flex w-[196px] flex-col items-start gap-2 rounded-[6px] border border-input bg-panel-2 px-4 py-[15px] no-underline hover:border-verde"
-          >
-            <span className={`${MONO} text-[27px] leading-none font-medium text-verde`}>
-              {o.total}
-            </span>
-            <span className="text-left text-sm font-semibold text-tinta">{o.nicho}</span>
-            <span className={`${MONO} text-[10.5px] tracking-[.11em] text-apagado uppercase`}>
-              pendientes
-            </span>
+          <Link key={o.nicho} href={enlaceOficio(seccion, o.nicho)} className="sug">
+            <span className="mono cs" style={{ fontSize: 32, fontWeight: 500 }}>{o.total}</span>
+            <span style={{ fontWeight: 600 }}>{o.nicho}</span>
+            <span className="lbl">Pendientes</span>
           </Link>
         ))}
       </div>
-      <span className={`${MONO} text-[11.5px] text-fantasma`}>
-        {tramos.totalPendientes} pendientes repartidos en{' '}
-        {tramos.tanda.length + tramos.corta.length + tramos.residuales.length} oficios
-      </span>
+      <p className="mono tn" style={{ fontSize: 12 }}>
+        {tramos.totalPendientes.toLocaleString('es-ES')} pendientes repartidos en {nOficios} oficios
+      </p>
     </div>
   )
 }
 
-function FinDeLista({ nicho, n, tramos }: { nicho: string; n: number; tramos: Tramos }) {
+function Agotado({ agenda, tramos, nicho }: { agenda: CitaPendiente[]; tramos: Tramos; nicho: string }) {
   return (
-    <div className="flex flex-col gap-3.5 px-5 pt-[22px] pb-[26px]">
-      <div className="flex items-center gap-3">
-        <span className={`${MONO} text-[10px] tracking-[.14em] text-fantasma uppercase`}>
-          fin de la lista
-        </span>
-        <span className="h-px flex-1 bg-sello" />
-      </div>
-      <span className="max-w-[640px] text-[13.5px] text-pretty text-tenue">
-        {n === 1
-          ? `Es el único lead de ${nicho} pendiente en toda la base. Cuando lo llames, el oficio queda cerrado — no lo trates como una tanda: cuélalo entre dos llamadas de otro oficio.`
-          : `Son los ${n} únicos de ${nicho} pendientes. No dan para una tanda: cuélalos entre llamadas de otro oficio.`}
-      </span>
-      <OtrosOficios tramos={tramos} excluye={nicho} />
-    </div>
-  )
-}
-
-function Agotado({
-  nicho,
-  agenda,
-  tramos,
-}: {
-  nicho: string
-  agenda: CitaPendiente[]
-  tramos: Tramos
-}) {
-  const primera = agenda[0]
-  return (
-    <div className="flex justify-center px-5 py-14">
-      <div className="flex w-[620px] flex-col gap-4">
-        <span className={`${MONO} text-[10.5px] tracking-[.14em] text-verde uppercase`}>
-          oficio agotado · nada que hacer aquí hoy
-        </span>
-        <span className="text-[25px] leading-[1.15] font-bold text-pretty tracking-[-.015em]">
-          {agenda.length > 0
-            ? `Todos los de ${nicho} están tocados y con fecha comprometida.`
-            : `No queda nadie a quien llamar en ${nicho}.`}
-        </span>
-        <span className="text-[14.5px] leading-relaxed text-pretty text-tenue">
-          {primera
-            ? `No hay nadie a quien llamar en frío en este oficio. El más cercano vuelve el ${primera.fecha}: ${primera.nombre}, en «${primera.etapa.replace(/_/g, ' ')}». Hasta entonces, la lista se queda vacía a propósito.`
-            : 'Ni pendientes ni citas futuras: este oficio está cerrado del todo. Elige otro.'}
-        </span>
-
-        {agenda.length > 0 && (
-          <div className="flex flex-col rounded-[5px] border border-borde-suave bg-caja">
-            <div
-              className={`${MONO} border-b border-sello px-[13px] py-[9px] text-[10px] tracking-[.13em] text-apagado uppercase`}
-            >
-              Vuelven a la cola
-            </div>
-            {agenda.map((a) => (
-              <div
-                key={`${a.fecha}-${a.nombre}`}
-                className="flex items-center gap-3 border-b border-fila-hover px-[13px] py-[9px] last:border-b-0"
-              >
-                <span className={`${MONO} w-16 flex-none text-[12.5px] text-ambar`}>{a.fecha}</span>
-                <span className="flex-1 text-[13.5px] text-tinta">{a.nombre}</span>
-                <span className={`${MONO} text-[11.5px] text-tenue-2`}>
-                  {a.etapa.replace(/_/g, ' ')}
-                </span>
-              </div>
-            ))}
-          </div>
-        )}
-
-        <div className="flex flex-col gap-2.5">
-          <span className={ROTULO}>Sigue por aquí</span>
+    <div className="card" style={{ padding: 28, display: 'flex', flexDirection: 'column', gap: 22 }}>
+      <div className="lbl" style={{ fontSize: 12, color: 'var(--f-tinta)' }}>Oficio agotado · nada que hacer aquí hoy</div>
+      {agenda.length > 0 ? (
+        <div>
+          <div className="lbl" style={{ marginBottom: 8 }}>Vuelven a la cola</div>
+          <table className="tb" style={{ maxWidth: 640, border: '1px solid var(--f-linea)', borderRadius: 6 }}>
+            <thead>
+              <tr>
+                <th scope="col" style={{ width: '18%' }}>Fecha</th>
+                <th scope="col" style={{ width: '52%' }}>Negocio</th>
+                <th scope="col" style={{ width: '30%' }}>Etapa</th>
+              </tr>
+            </thead>
+            <tbody>
+              {agenda.map((a) => (
+                <tr key={`${a.dia}-${a.nombre}`} style={{ cursor: 'default' }}>
+                  <td className="mono co">{diasHasta(a.dia) < 7 ? diaCorto(a.dia) : fechaCorta(a.dia)}</td>
+                  <td>{a.nombre}</td>
+                  <td>
+                    <span className="chip solid">{etiquetaResultado(a.resultado, 1)}</span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <p className="t3">Ni pendientes ni citas futuras en {nicho}: elige otro oficio.</p>
+      )}
+      <div>
+        <div className="lbl" style={{ marginBottom: 8 }}>Sigue por aquí</div>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
           <OtrosOficios tramos={tramos} excluye={nicho} />
         </div>
       </div>
     </div>
   )
+}
+
+function diasHasta(dia: string) {
+  return Math.round((Date.parse(dia + 'T12:00:00Z') - Date.now()) / 86_400_000)
 }

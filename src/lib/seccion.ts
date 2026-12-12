@@ -28,7 +28,7 @@ export const leerSeccion = (v: string | null | undefined): Seccion => (v === 'co
 export const seccionUrl = (s: Seccion): string | null => (s === 'con_web' ? 'con-web' : null)
 
 /** La pantalla de la lista de cada sección. */
-export const baseLista = (s: Seccion): string => (s === 'con_web' ? '/con-web' : '/')
+export const baseLista = (s: Seccion): string => (s === 'con_web' ? '/con-web' : '/llamar')
 
 const FUENTE_CON_WEB = `(
   SELECT q.*, e.etapa, e.n_intentos, e.ultima, e.proxima, e.ultimo_resultado, e.proxima_accion,
@@ -55,6 +55,7 @@ const FUENTE_CON_WEB = `(
 const FUENTE_SIN_WEB = `(
   SELECT q.* FROM cola_llamadas q
    WHERE NOT EXISTS (SELECT 1 FROM webs_mejorables w WHERE w.lead_key = q.lead_key)
+     AND NOT EXISTS (SELECT 1 FROM tickets t WHERE t.lead_key = q.lead_key AND t.abierto)
 )`
 
 /** Lo que va detrás de `FROM` (ponle siempre un alias). */
