@@ -4,6 +4,8 @@
 
 ## 13/12/2026
 
+- **Base de datos:** migración `20261213100000_clientes.sql` aplicada en Supabase (producción incluida; Ysst: «Go ahead with all»). Solo añade tablas, vista y funciones. Serie de facturas: la siguiente es la 2026-62 (live y test).
+
 - **Código — webhook de Stripe y «Clientes», arreglos de la revisión** (`docs/clientes.md`; migración sin cambios):
   - Vincular a mano un cliente de Stripe desde «Sin asignar» sustituye al cliente manual (o de pago único) del lead, como ya hacía el webhook: un solo cliente vigente y una sola cuota en el MRR.
   - El gráfico «MRR a fin de mes» excluye «Sin asignar» y sustituidos, como la cifra del MRR.
