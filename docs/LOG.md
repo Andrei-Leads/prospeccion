@@ -2,6 +2,18 @@
 
 > Lo relevante que cambia o se decide en Prospección, con fecha. Lo más nuevo, arriba. Cada sesión añade aquí sus cambios y decisiones; el estado actual resumido está en [`contexto.md`](contexto.md).
 
+## 13/12/2026
+
+- **Cambio — Lista Robinson para las llamadas** (Ysst: ya adherido a la Lista Robinson como empresa; quiere comprobar todos los leads, que los que figuren no salgan en la app ni se puedan llamar, y que cada scraping nuevo lo tenga en cuenta, con SOP). Rama `claude/project-thread-av91aj`, montada sobre la del rediseño v2 (`claude/project-thread-tc5p8a`, PR 19) porque toca los mismos archivos.
+  - **Datos (listarobinson.es/empresas):** una consulta vale 1 mes; tarifa bonificada gratis hasta 30.000 consultas al año. 3.622 leads, 3.489 con teléfono.
+  - **Decisiones de Ysst:** nada programado (sin cron): un comando que lanza él, ahora con toda la base y luego en cada sesión de scraping. Con la consulta caducada (más de 30 días), el lead **sigue** en las listas y la ficha avisa (opción «Only warn, don't hide»).
+  - **Migración `20261213000000_robinson.sql` (SIN aplicar, falta el OK de Ysst):** tabla `robinson_consultas` (lead, canal, valor consultado, `figura`, sectores, firma de Adigital, fecha), vista `robinson_estado` (última consulta, `mismo_telefono`, `vigente`) y función `robinson_permite_llamar`. Solo añade; `leads` y `no_llamar` no se tocan (Robinson puede cambiar; «no llamar» es para siempre).
+  - **App:** `FUENTE_SIN_WEB` y `FUENTE_CON_WEB` (`src/lib/seccion.ts`) exigen una consulta del teléfono actual que diga que no figura: afecta a listas, «siguiente» y contadores. «Hoy» quita los que figuran. En la ficha, «En la Lista Robinson» sustituye al botón de llamar; si está caducado o sin consultar, aviso encima del botón.
+  - **Script `scripts/robinson.ts`** (`npm run robinson`): ensayo por defecto; `--aplicar` consulta los leads nunca consultados con su teléfono actual; `--renovar N` además renueva N caducados (compromisos primero, luego puntuación). Tandas de 60, guarda cada tanda, se puede relanzar, y se niega a pasar del cupo anual (`ROBINSON_CUPO_ANUAL`, 30.000 por defecto). `robinson.mjs` exporta ahora `consultarRobinson` (el CLI de `/analizar-web` funciona igual).
+  - **Probado:** migración y consultas en un Postgres 16 local (consultado/libre, figura, caducado, teléfono cambiado, sin consultar); el script entero contra esa base con la API de Adigital simulada (ensayo, 132 consultas en 3 tandas, relanzar sin pendientes); tipos, lint, 80 pruebas y `next build`. **Sin probar:** la API real de Adigital (faltan las claves).
+  - **Orden para ponerlo en marcha:** claves en `.env.local` → aplicar la migración → `npm run robinson -- --aplicar` → desplegar. Si se despliega antes de consultar, las listas salen vacías.
+  - SOP: `docs/robinson.md`.
+
 ## 12/12/2026
 
 - **Código — rediseño v2 implementado en la rama `claude/project-thread-tc5p8a`** (Ysst: «Implement everything in a new branch… then create a new deployment in vercel»; pasa a `main` solo cuando Ysst lo vea bien en la vista previa). Textos tal cual el canvas. Opciones elegidas por Claude, cambiables: «Hoy» 2A (lista) y brief 4A (siempre abierto).
