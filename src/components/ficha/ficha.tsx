@@ -50,6 +50,8 @@ import type { WebMejorable } from '@/lib/web-mejorable'
 import { baseLista, leerSeccion } from '@/lib/seccion'
 import type { Ticket } from '@/lib/tickets'
 import { BotonTicket } from '@/components/tickets/boton-ticket'
+import { ChipCliente, EnlacePago } from './pago-cliente'
+import type { ClienteDeLead } from '@/lib/clientes/crm'
 
 const numero = new Intl.NumberFormat('es-ES')
 const conUnDecimal = new Intl.NumberFormat('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
@@ -164,6 +166,7 @@ export function Ficha({
   puesto: puestoDelServidor,
   estadoInicial,
   relojInicial,
+  cliente = null,
 }: {
   negocio: Negocio
   /** Ya no se pinta aparte: va en la línea de tiempo. Se acepta por compatibilidad. */
@@ -181,6 +184,8 @@ export function Ficha({
   puesto: PuestoEnCola
   estadoInicial: EstadoHorario
   relojInicial: { dia: Dia; hora: string }
+  /** Su cliente en «Clientes», si lo tiene (chip junto al nombre). */
+  cliente?: ClienteDeLead | null
 }) {
   const router = useRouter()
   // El puesto se congela con la carga inicial: guardar saca al lead de la cola
@@ -407,7 +412,10 @@ export function Ficha({
 
             {/* Identidad */}
             <div className="card" style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 8 }}>
-              <h1 style={{ fontSize: 26, fontWeight: 600, letterSpacing: '-0.01em' }}>{negocio.nombre}</h1>
+              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px 12px' }}>
+                <h1 style={{ fontSize: 26, fontWeight: 600, letterSpacing: '-0.01em' }}>{negocio.nombre}</h1>
+                <ChipCliente cliente={cliente} />
+              </div>
               <div className="t2" style={{ display: 'flex', flexWrap: 'wrap', gap: '6px 16px', fontSize: 13 }}>
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                   <Ic n="pin" t="s" className="tn" />
@@ -627,6 +635,7 @@ export function Ficha({
                 </button>
               </div>
             )}
+            <EnlacePago leadKey={negocio.leadKey} nombre={negocio.nombre} />
             <div className="card max-md:hidden" style={{ padding: '12px 14px', display: 'flex', alignItems: 'center', gap: 12 }}>
               <span className={tonoH === 'neutro' ? 'dot' : `dot ${tonoH}`} style={{ width: 10, height: 10 }} />
               <div style={{ flex: 1, minWidth: 0 }}>

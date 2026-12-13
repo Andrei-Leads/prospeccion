@@ -17,7 +17,7 @@ import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
-import { CheckIcon, ChevronRightIcon, CopyIcon, ExternalLinkIcon, MailIcon, PencilIcon, PhoneIcon, SendIcon, TriangleAlertIcon } from 'lucide-react'
+import { CheckIcon, ChevronRightIcon, CopyIcon, EuroIcon, ExternalLinkIcon, MailIcon, PencilIcon, PhoneIcon, SendIcon, TriangleAlertIcon } from 'lucide-react'
 import {
   diaLlamar,
   diaMadrid,
@@ -83,7 +83,16 @@ const haceTanto = (fecha: string, ahora: string) => {
   return d === 'hoy' ? d : `hace ${d}`
 }
 
-export function DetalleTicket({ ticket: t, ahora }: { ticket: Detalle; ahora: string }) {
+export function DetalleTicket({
+  ticket: t,
+  ahora,
+  clienteId = null,
+}: {
+  ticket: Detalle
+  ahora: string
+  /** Cerrado como «Cliente»: su ficha en «Clientes», si ya existe (fase 4). */
+  clienteId?: number | null
+}) {
   const router = useRouter()
   const refrescar = () => router.refresh()
   const abierto = estaAbierta(t.etapa)
@@ -174,7 +183,7 @@ export function DetalleTicket({ ticket: t, ahora }: { ticket: Detalle; ahora: st
           </section>
 
           {/* ------------------------------------------------ Ahora */}
-          <Ahora t={t} ahora={ahora} refrescar={refrescar} />
+          <Ahora t={t} ahora={ahora} refrescar={refrescar} clienteId={clienteId} />
 
           {/* ------------------------------------------------ Mover */}
           {abierto && <Movimientos t={t} refrescar={refrescar} />}
@@ -447,7 +456,7 @@ function PasoClaude({
   )
 }
 
-function Ahora({ t, ahora, refrescar }: { t: Detalle; ahora: string; refrescar: Refrescar }) {
+function Ahora({ t, ahora, refrescar, clienteId }: { t: Detalle; ahora: string; refrescar: Refrescar; clienteId: number | null }) {
   switch (t.etapa) {
     case 'nuevo':
       return (
@@ -564,6 +573,12 @@ function Ahora({ t, ahora, refrescar }: { t: Detalle; ahora: string; refrescar: 
             <p className="m-0 text-[13px] text-pretty text-rojo-sub">
               Definitivo: el lead está en «no llamar». No se le puede abrir otro ticket ni escribir otro email.
             </p>
+          )}
+          {t.etapa === 'cliente' && clienteId != null && (
+            <Link href={`/clientes/${clienteId}`} className="btn p lg" style={{ alignSelf: 'flex-start' }}>
+              <EuroIcon aria-hidden className="size-4" />
+              Cliente en Clientes ›
+            </Link>
           )}
         </Panel>
       )
