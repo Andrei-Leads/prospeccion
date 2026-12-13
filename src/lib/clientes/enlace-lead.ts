@@ -11,7 +11,7 @@
  * servidor: lo usa un componente de cliente.
  */
 
-import { ENLACES_PAGO } from './enlaces'
+import { ENLACES_PAGO } from './enlaces.ts'
 
 export type IdEnlace = 'estandar' | 'recomendacion'
 
