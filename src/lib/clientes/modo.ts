@@ -7,7 +7,7 @@
  *     (y los clientes creados a mano, que cuentan como live).
  *   · `STRIPE_MODO=test` (Preview, sandbox de Stripe) → filas con livemode false.
  *
- * El webhook rechaza (400, sin guardar) un evento de otro modo.
+ * El webhook ignora (200 `ignorado`, sin guardar) un evento de otro modo.
  */
 
 export type ModoStripe = 'live' | 'test'

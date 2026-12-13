@@ -58,6 +58,12 @@ export type LineaFactura = {
   descripcion: string | null
   /** Fin del periodo que paga la línea (ISO). */
   periodoFin: string | null
+  /**
+   * €/mes de la línea recurrente, ya con sus descuentos. Null si no es
+   * recurrente o si el payload no dice cada cuánto se cobra (precio que no
+   * está en `planes.ts` y sin `price.recurring` / `plan.interval`).
+   */
+  mensual: number | null
 }
 
 export type Accion =
@@ -87,7 +93,11 @@ export type Accion =
       lineas: LineaFactura[]
       /** Precio de la cuota (línea recurrente), si lo hay. */
       priceId: string | null
-      /** Suma de las líneas recurrentes sin prorrateo (€/periodo), si las hay. */
+      /**
+       * €/mes de las líneas recurrentes sin prorrateo, con descuentos. Null si
+       * no las hay o si de alguna no se sabe el intervalo: entonces la cuota
+       * del cliente no se toca.
+       */
       cuota: number | null
       periodoFin: string | null
       contacto: Contacto
@@ -114,11 +124,18 @@ export type Accion =
       cancelaAt: string | null
       periodoFin: string | null
       priceId: string | null
-      /** €/mes IVA incluido (anual → /12). */
+      /** €/mes IVA incluido (anual → /12), a precio de lista. */
       cuota: number | null
+      /**
+       * La suscripción tiene descuentos: su precio de lista no es lo que se
+       * cobra, así que no pisa la cuota que dejó la última factura.
+       */
+      conDescuento: boolean
       fecha: string
     }
   | { tipo: 'suscripcion_borrada'; suscripcion: string; clienteStripe: string; fecha: string }
+  /** `checkout.session.async_payment_failed`: el pago asíncrono no se cobró. */
+  | { tipo: 'checkout_fallido'; sesionId: string; clienteStripe: string | null; suscripcion: string | null }
   | { tipo: 'ignorar'; motivo: string }
 
 export type EventoInterpretado = {
@@ -216,6 +233,37 @@ function interpretarCheckout(s: Obj, fecha: string): Accion {
   }
 }
 
+/** Meses que cubre un intervalo de Stripe, o null si no se reconoce. */
+function mesesDe(intervalo: string | null, cada: number | null): number | null {
+  const n = cada != null && cada > 0 ? cada : 1
+  switch (intervalo) {
+    case 'year':
+      return 12 * n
+    case 'month':
+      return n
+    case 'week':
+      return n / 4.345
+    case 'day':
+      return n / 30.4
+    default:
+      return null
+  }
+}
+
+/**
+ * Céntimos de descuento de una línea. Según la versión de la API vienen en
+ * `discount_amounts` o en `pretax_credit_amounts` (tipo `discount`); si
+ * vienen en las dos, es el mismo descuento: se toma la mayor, nunca la suma.
+ */
+function descuentoDe(l: Obj): number {
+  const suma = (v: unknown, soloDescuentos: boolean) =>
+    lista(v)
+      .map(obj)
+      .filter((x) => !soloDescuentos || x.type === 'discount')
+      .reduce((s, x) => s + (numero(x.amount) ?? 0), 0)
+  return Math.max(suma(l.discount_amounts, false), suma(l.pretax_credit_amounts, true))
+}
+
 function lineasDe(f: Obj): LineaFactura[] {
   return lista(f.lines).map((l0) => {
     const l = obj(l0)
@@ -229,6 +277,19 @@ function lineasDe(f: Obj): LineaFactura[] {
       precioViejo.type === 'recurring' ||
       padre.type === 'subscription_item_details' ||
       (priceId != null && precioConocido(priceId)?.recurrente === true)
+    // Cada cuánto se cobra: los precios de `planes.ts` son mensuales; si no,
+    // `price.recurring` (forma antigua) o `plan.interval`. La forma 2025+ solo
+    // trae el id del precio: sin él en `planes.ts`, no se sabe.
+    const recurrencia = obj(precioViejo.recurring)
+    const planViejo = obj(l.plan)
+    const meses = precioConocido(priceId)?.recurrente
+      ? 1
+      : mesesDe(
+          texto(recurrencia.interval) ?? texto(planViejo.interval),
+          numero(recurrencia.interval_count) ?? numero(planViejo.interval_count),
+        )
+    // `amount` es antes de descuentos: el MRR es lo que de verdad se cobra.
+    const neto = Math.max(0, (numero(l.amount) ?? 0) - descuentoDe(l))
     return {
       priceId,
       importe: centimosAEuros(numero(l.amount) ?? 0),
@@ -236,6 +297,7 @@ function lineasDe(f: Obj): LineaFactura[] {
       prorrateo: l.proration === true || detSub.proration === true,
       descripcion: texto(l.description),
       periodoFin: isoDe(obj(l.period).end),
+      mensual: recurrente && meses != null ? Math.round(neto / meses) / 100 : null,
     }
   })
 }
@@ -303,7 +365,10 @@ function interpretarFactura(f: Obj, tipo: 'factura_pagada' | 'factura_fallida', 
     concepto,
     lineas,
     priceId: cuotas[0]?.priceId ?? null,
-    cuota: cuotas.length ? Math.round(cuotas.reduce((s, l) => s + l.importe, 0) * 100) / 100 : null,
+    cuota:
+      cuotas.length && cuotas.every((l) => l.mensual != null)
+        ? Math.round(cuotas.reduce((s, l) => s + l.mensual!, 0) * 100) / 100
+        : null,
     periodoFin: cuotas[0]?.periodoFin ?? lineas.find((l) => l.recurrente)?.periodoFin ?? null,
     contacto,
   }
@@ -320,8 +385,7 @@ function interpretarSuscripcion(s: Obj, fecha: string): Accion {
     if (unidad == null) continue
     const rec = obj(precio.recurring)
     const intervalo = texto(rec.interval) ?? texto(precio.interval) ?? 'month'
-    const cada = numero(rec.interval_count) ?? numero(precio.interval_count) ?? 1
-    const meses = intervalo === 'year' ? 12 * cada : intervalo === 'month' ? cada : intervalo === 'week' ? cada / 4.345 : cada / 30.4
+    const meses = mesesDe(intervalo, numero(rec.interval_count) ?? numero(precio.interval_count)) ?? 1
     total += (unidad * (numero(it.quantity) ?? 1)) / meses
     hayPrecio = true
   }
@@ -335,6 +399,7 @@ function interpretarSuscripcion(s: Obj, fecha: string): Accion {
     periodoFin: isoDe(s.current_period_end) ?? isoDe(primero.current_period_end),
     priceId: idDe(primero.price) ?? idDe(primero.plan),
     cuota: hayPrecio ? Math.round(total) / 100 : null,
+    conDescuento: esObj(s.discount) || lista(s.discounts).length > 0,
     fecha,
   }
 }
@@ -358,6 +423,14 @@ export function interpretar(evento: unknown): EventoInterpretado {
     case 'checkout.session.completed':
     case 'checkout.session.async_payment_succeeded':
       accion = interpretarCheckout(o, creado)
+      break
+    case 'checkout.session.async_payment_failed':
+      accion = {
+        tipo: 'checkout_fallido',
+        sesionId: exigir(texto(o.id), 'el id de la sesión'),
+        clienteStripe: idDe(o.customer),
+        suscripcion: idDe(o.subscription),
+      }
       break
     case 'invoice.paid':
       accion = interpretarFactura(o, 'factura_pagada', creado)
@@ -430,6 +503,7 @@ type FilaCliente = {
   impago_desde: Date | string | null
   web_estado: string
   plan_nombre: string | null
+  sustituido_por: number | string | null
 }
 
 const NOMBRE_PROVISIONAL = 'Cliente de Stripe'
@@ -456,9 +530,13 @@ async function anotar(
 }
 
 const COLUMNAS_CLIENTE = `id, lead_key, asignacion, nombre, estado, cuota, stripe_subscription_id,
-  cancela_at, impago_desde, web_estado, plan_nombre`
+  cancela_at, impago_desde, web_estado, plan_nombre, sustituido_por`
 
-/** Cliente por id de cliente de Stripe, suscripción o sesión, bloqueado. */
+/**
+ * Cliente por id de cliente de Stripe, suscripción o sesión, bloqueado. Si el
+ * que casa fue sustituido (`sustituido_por`), devuelve el que lo sustituye:
+ * un sustituido es una baja que nunca se resucita (`clientes_sustituido_check`).
+ */
 async function buscarCliente(
   c: Conexion,
   claves: { clienteStripe?: string | null; suscripcion?: string | null; sesion?: string | null },
@@ -475,9 +553,22 @@ async function buscarCliente(
       `SELECT ${COLUMNAS_CLIENTE} FROM public.clientes WHERE ${col} = $1 ORDER BY id LIMIT 1 FOR UPDATE`,
       [valor],
     )
-    if (f) return f
+    if (f) return vigente(c, f)
   }
   return null
+}
+
+/** Sigue la cadena de `sustituido_por` hasta el cliente vigente (bloqueado). */
+async function vigente(c: Conexion, f: FilaCliente): Promise<FilaCliente> {
+  let actual = f
+  for (let i = 0; actual.sustituido_por != null && i < 10; i++) {
+    const s = await una<FilaCliente>(c, `SELECT ${COLUMNAS_CLIENTE} FROM public.clientes WHERE id = $1 FOR UPDATE`, [
+      actual.sustituido_por,
+    ])
+    if (!s) break
+    actual = s
+  }
+  return actual
 }
 
 /**
@@ -637,14 +728,14 @@ export async function ticketACliente(
  * manuales son live, así que un pago de prueba nunca lo toca) o uno de pago
  * único que ahora se suscribe al plan mensual. Bloqueado.
  */
-async function manualDelLead(c: Conexion, ev: EventoInterpretado, leadKey: string, salvo: number | null = null) {
+async function manualDelLead(c: Conexion, livemode: boolean, leadKey: string, salvo: number | null = null) {
   return una<FilaCliente>(
     c,
     `SELECT ${COLUMNAS_CLIENTE} FROM public.clientes
       WHERE lead_key = $1 AND livemode = $2 AND estado <> 'baja' AND id IS DISTINCT FROM $3
         AND (origen = 'manual' OR (estado = 'pago_unico' AND stripe_subscription_id IS NULL))
       ORDER BY id DESC LIMIT 1 FOR UPDATE`,
-    [leadKey, ev.livemode, salvo],
+    [leadKey, livemode, salvo],
   )
 }
 
@@ -659,7 +750,7 @@ async function adoptarManual(
 ): Promise<FilaCliente | null> {
   const m = await buscarLeadSeguro(c, { referencia: a.referencia, telefono: a.contacto.telefono, email: a.contacto.email })
   if (!m) return null
-  const cl = await manualDelLead(c, ev, m.leadKey)
+  const cl = await manualDelLead(c, ev.livemode, m.leadKey)
   if (!cl) return null
   await c.query(
     `UPDATE public.clientes
@@ -672,15 +763,22 @@ async function adoptarManual(
 }
 
 /**
- * Stripe se adelantó al checkout (la factura creó un cliente «Sin asignar») y
- * el lead ya tenía un cliente manual. El historial no se puede mover (es
- * inmutable), así que manda el de Stripe: hereda las notas, la web y el
- * contacto que le falten, y el manual se cierra como sustituido (baja con la
- * fecha de su alta, para que no cuente en el MRR de ningún mes).
+ * Un cliente de Stripe acaba de quedar vinculado a un lead (por el webhook o a
+ * mano desde «Sin asignar») y el lead ya tenía un cliente manual (o de pago
+ * único sin suscripción). El historial no se puede mover (es inmutable), así
+ * que manda el de Stripe: hereda las notas, la web y el contacto que le
+ * falten, y el otro se cierra como sustituido (baja con la fecha de su alta,
+ * para que no cuente en el MRR de ningún mes). Devuelve el id sustituido.
  */
-async function sustituirManual(c: Conexion, ev: EventoInterpretado, cl: FilaCliente, leadKey: string): Promise<void> {
-  const m = await manualDelLead(c, ev, leadKey, cl.id)
-  if (!m) return
+export async function sustituirManual(
+  c: Conexion,
+  cl: { id: number; livemode: boolean },
+  leadKey: string,
+  eventoId: string | null,
+  origen: 'stripe' | 'ysst' = 'stripe',
+): Promise<number | null> {
+  const m = await manualDelLead(c, cl.livemode, leadKey, cl.id)
+  if (!m) return null
   await c.query(
     `UPDATE public.clientes s
         SET notas = coalesce(s.notas, m.notas),
@@ -702,8 +800,9 @@ async function sustituirManual(c: Conexion, ev: EventoInterpretado, cl: FilaClie
       WHERE id = $1`,
     [m.id, cl.id],
   )
-  await anotar(c, m.id, 'baja', `Sustituido por el cliente de Stripe #${cl.id}: el pago llegó por Stripe.`, ev.id)
-  await anotar(c, cl.id, 'vinculacion', `Sustituye al cliente #${m.id}, dado de alta sin Stripe.`, ev.id)
+  await anotar(c, m.id, 'baja', `Sustituido por el cliente de Stripe #${cl.id}: el pago llegó por Stripe.`, eventoId, null, origen)
+  await anotar(c, cl.id, 'vinculacion', `Sustituye al cliente #${m.id}, dado de alta sin Stripe.`, eventoId, null, origen)
+  return m.id
 }
 
 async function vincularSiSeguro(
@@ -729,14 +828,57 @@ async function vincularSiSeguro(
   const lead = await una<{ title: string | null }>(c, 'SELECT title FROM public.leads WHERE lead_key = $1', [m.leadKey])
   await anotar(c, cl.id, 'vinculacion', `Vinculado al lead «${lead?.title ?? m.leadKey}» (${m.motivo}).`, ev.id)
   const cuota = cl.cuota == null ? null : Number(cl.cuota)
-  await sustituirManual(c, ev, cl, m.leadKey)
+  await sustituirManual(c, { id: cl.id, livemode: ev.livemode }, m.leadKey, ev.id)
   await ticketACliente(c, cl.id, m.leadKey, `Pago en Stripe · ${cl.plan_nombre ?? 'cliente'}`, cuota, ev.id, 'stripe')
+}
+
+/**
+ * Vínculo a mano desde «Sin asignar» (`vincularLead` de `consultas.ts`, ya
+ * con el cliente bloqueado y el lead comprobado): asigna el lead, sustituye su
+ * cliente manual si este es de Stripe (como `vincularSiSeguro`) y pasa el
+ * ticket a «Cliente». Devuelve si el ticket se movió.
+ */
+export async function vincularAMano(
+  c: Conexion,
+  cl: { id: number; origen: string; livemode: boolean; planNombre: string | null; cuota: number | null },
+  leadKey: string,
+  tituloLead: string | null,
+): Promise<boolean> {
+  await c.query(
+    `UPDATE public.clientes SET lead_key = $2, asignacion = 'manual', actualizado_at = now() WHERE id = $1`,
+    [cl.id, leadKey],
+  )
+  await anotar(c, cl.id, 'vinculacion', `Vinculado a mano al lead «${tituloLead ?? leadKey}».`, null, null, 'ysst')
+  if (cl.origen === 'stripe') await sustituirManual(c, cl, leadKey, null, 'ysst')
+  return ticketACliente(
+    c,
+    cl.id,
+    leadKey,
+    `Cliente · ${cl.planNombre ?? 'vinculado desde Clientes'}`,
+    cl.cuota,
+    null,
+    'ysst',
+  )
 }
 
 // ── Cada acción ──
 
-async function aplicarCheckout(c: Conexion, ev: EventoInterpretado, a: Extract<Accion, { tipo: 'checkout' }>) {
+async function aplicarCheckout(
+  c: Conexion,
+  ev: EventoInterpretado,
+  a: Extract<Accion, { tipo: 'checkout' }>,
+): Promise<{ id: number | null; ignorado: string | null }> {
   let cl = await buscarCliente(c, { clienteStripe: a.clienteStripe, suscripcion: a.suscripcion, sesion: a.sesionId })
+
+  // Pago asíncrono (SEPA, transferencia…) aún sin cobrar: no es un pago ni un
+  // alta. No se crea cliente ni se toca su estado; lo completa
+  // `checkout.session.async_payment_succeeded` (misma sesión, ya `paid`).
+  if (!a.pagado) {
+    if (!cl) return { id: null, ignorado: 'Pago pendiente de confirmar por Stripe (método asíncrono): aún no hay cliente.' }
+    await anotar(c, cl.id, 'datos', 'Pago de Checkout pendiente de confirmar por Stripe (método asíncrono).', ev.id)
+    return { id: cl.id, ignorado: null }
+  }
+
   // Su lead ya tenía un cliente «Sin Stripe»: ese pasa a ser el de Stripe.
   cl ??= await adoptarManual(c, ev, a)
   const plan = a.modo === 'payment' ? nombrePlan(null, a.importe, false) : null
@@ -772,8 +914,10 @@ async function aplicarCheckout(c: Conexion, ev: EventoInterpretado, a: Extract<A
               stripe_checkout_session_id = coalesce(stripe_checkout_session_id, $4),
               stripe_payment_link_id = coalesce(stripe_payment_link_id, $5),
               plan_nombre = coalesce(plan_nombre, $6),
-              estado = CASE WHEN $7 = 'subscription' AND estado IN ('baja', 'pago_unico') THEN 'activo' ELSE estado END,
-              baja_at = CASE WHEN $7 = 'subscription' AND estado IN ('baja', 'pago_unico') THEN NULL ELSE baja_at END,
+              estado = CASE WHEN $7 = 'subscription' AND estado IN ('baja', 'pago_unico') AND sustituido_por IS NULL
+                            THEN 'activo' ELSE estado END,
+              baja_at = CASE WHEN $7 = 'subscription' AND estado IN ('baja', 'pago_unico') AND sustituido_por IS NULL
+                             THEN NULL ELSE baja_at END,
               alta_at = least(alta_at, $8::timestamptz),
               actualizado_at = now()
         WHERE id = $1`,
@@ -785,7 +929,7 @@ async function aplicarCheckout(c: Conexion, ev: EventoInterpretado, a: Extract<A
 
   // Pago único: el cobro sale de la sesión (no hay factura de suscripción).
   if (a.modo === 'payment') {
-    if (a.pagado && a.importe > 0) {
+    if (a.importe > 0) {
       const ya = await una<{ id: number }>(
         c,
         `SELECT id FROM public.cobros
@@ -807,14 +951,24 @@ async function aplicarCheckout(c: Conexion, ev: EventoInterpretado, a: Extract<A
         )
         await anotar(c, cl.id, 'cobro', `Cobro de ${euros(a.importe)} (${plan ?? 'pago único'}).`, ev.id, a.importe)
       }
-    } else if (!a.pagado) {
-      await anotar(c, cl.id, 'datos', 'Pago pendiente de confirmar por Stripe.', ev.id)
     }
   }
 
   const fresco = (await una<FilaCliente>(c, `SELECT ${COLUMNAS_CLIENTE} FROM public.clientes WHERE id = $1`, [cl.id]))!
   await vincularSiSeguro(c, ev, fresco, { referencia: a.referencia, contacto: a.contacto })
-  return fresco.id
+  return { id: fresco.id, ignorado: null }
+}
+
+/** El pago asíncrono de una sesión falló: solo una nota, el estado no cambia. */
+async function aplicarCheckoutFallido(
+  c: Conexion,
+  ev: EventoInterpretado,
+  a: Extract<Accion, { tipo: 'checkout_fallido' }>,
+): Promise<{ id: number | null; ignorado: string | null }> {
+  const cl = await buscarCliente(c, { clienteStripe: a.clienteStripe, suscripcion: a.suscripcion, sesion: a.sesionId })
+  if (!cl) return { id: null, ignorado: 'Pago asíncrono fallido de una sesión sin cliente en la app.' }
+  await anotar(c, cl.id, 'datos', 'El pago de Checkout no se completó: Stripe no pudo cobrarlo (método asíncrono).', ev.id)
+  return { id: cl.id, ignorado: null }
 }
 
 async function aplicarFacturaPagada(
@@ -822,8 +976,9 @@ async function aplicarFacturaPagada(
   ev: EventoInterpretado,
   a: Extract<Accion, { tipo: 'factura_pagada' }>,
 ) {
-  const conocido = precioConocido(a.priceId)
-  const cuota = conocido?.recurrente ? conocido.importe : a.cuota
+  // Cuota mensual (ya con descuentos) solo si se sabe el intervalo; si no,
+  // null y la cuota del cliente no se toca.
+  const cuota = a.cuota
   const plan = a.suscripcion ? nombrePlan(a.priceId, cuota, true) : null
 
   let cl = await buscarCliente(c, { clienteStripe: a.clienteStripe, suscripcion: a.suscripcion })
@@ -871,18 +1026,22 @@ async function aplicarFacturaPagada(
         WHERE id = $1`,
       [cl.id, a.suscripcion, a.priceId, plan, cuota, a.periodoFin],
     )
-    // Estado: solo si el evento no es atrasado.
+    // Estado: solo si el evento no es atrasado. Un impago que se paga
+    // vuelve a «cancela» si tenía una baja programada aún por llegar.
     if (!(await esAtrasado(c, cl.id, ev.creado))) {
       const eraImpago = cl.estado === 'impago'
       await c.query(
         `UPDATE public.clientes
-            SET estado = CASE WHEN estado = 'impago' THEN (CASE WHEN cancela_at IS NOT NULL THEN 'cancela' ELSE 'activo' END)
+            SET estado = CASE WHEN estado = 'impago'
+                              THEN (CASE WHEN cancela_at > $2::timestamptz THEN 'cancela' ELSE 'activo' END)
                               WHEN estado = 'pago_unico' THEN 'activo'
                               ELSE estado END,
+                cancela_at = CASE WHEN estado = 'impago' AND cancela_at <= $2::timestamptz THEN NULL ELSE cancela_at END,
+                proximo_cobro = CASE WHEN estado = 'impago' AND cancela_at > $2::timestamptz THEN NULL ELSE proximo_cobro END,
                 impago_desde = NULL,
                 proximo_reintento = NULL
           WHERE id = $1 AND estado <> 'baja'`,
-        [cl.id],
+        [cl.id, a.fecha],
       )
       if (eraImpago) await anotar(c, cl.id, 'reactivacion', 'Pago recuperado: ya no está en impago.', ev.id)
     }
@@ -894,8 +1053,11 @@ async function aplicarFacturaFallida(
   c: Conexion,
   ev: EventoInterpretado,
   a: Extract<Accion, { tipo: 'factura_fallida' }>,
-) {
+): Promise<{ id: number | null; ignorado: string | null }> {
   let cl = await buscarCliente(c, { clienteStripe: a.clienteStripe, suscripcion: a.suscripcion })
+  // Factura suelta (sin suscripción) fallida y sin cliente: nadie ha pagado
+  // nada; no se crea un cliente que nunca pagó.
+  if (!cl && !a.suscripcion) return { id: null, ignorado: 'Cobro fallido de un pago suelto sin cliente en la app.' }
   if (!cl) {
     cl = await crearClienteStripe(c, ev, {
       clienteStripe: a.clienteStripe,
@@ -933,7 +1095,9 @@ async function aplicarFacturaFallida(
     `SELECT id FROM public.cobros WHERE stripe_invoice_id = $1 AND estado = 'pagado'`,
     [a.factura],
   )
-  if (!pagada && !(await esAtrasado(c, cl.id, ev.creado))) {
+  // Solo una factura de la suscripción deja en impago: un pago suelto que
+  // falla no cambia el estado de un cliente suscrito.
+  if (a.suscripcion && !pagada && !(await esAtrasado(c, cl.id, ev.creado))) {
     await c.query(
       `UPDATE public.clientes
           SET estado = 'impago',
@@ -944,7 +1108,7 @@ async function aplicarFacturaFallida(
       [cl.id, a.fecha, a.proximoReintento],
     )
   }
-  return cl.id
+  return { id: cl.id, ignorado: null }
 }
 
 async function aplicarSuscripcion(c: Conexion, ev: EventoInterpretado, a: Extract<Accion, { tipo: 'suscripcion' }>) {
@@ -953,6 +1117,11 @@ async function aplicarSuscripcion(c: Conexion, ev: EventoInterpretado, a: Extrac
   const plan = nombrePlan(a.priceId, cuota, true)
 
   let cl = await buscarCliente(c, { clienteStripe: a.clienteStripe, suscripcion: a.suscripcion })
+  // Suscripción aún sin primer pago (pago asíncrono pendiente o caducado): no
+  // es un cliente todavía; lo crea el pago cuando llegue.
+  if (!cl && (a.estadoStripe === 'incomplete' || a.estadoStripe === 'incomplete_expired')) {
+    return { id: null, nota: null, ignorado: `Suscripción ${a.estadoStripe} sin cliente en la app: aún no hay pago.` }
+  }
   if (!cl) {
     cl = await crearClienteStripe(c, ev, {
       clienteStripe: a.clienteStripe,
@@ -971,37 +1140,55 @@ async function aplicarSuscripcion(c: Conexion, ev: EventoInterpretado, a: Extrac
   }
   // Una baja no se resucita con un evento de la MISMA suscripción.
   if (cl.estado === 'baja' && cl.stripe_subscription_id === a.suscripcion) {
-    return { id: cl.id, nota: 'La suscripción ya estaba dada de baja.' }
+    return { id: cl.id, nota: 'La suscripción ya estaba dada de baja.', ignorado: null }
   }
-  if (await esAtrasado(c, cl.id, ev.creado)) return { id: cl.id, nota: 'Evento atrasado: el estado no se toca.' }
+  if (await esAtrasado(c, cl.id, ev.creado)) {
+    return { id: cl.id, nota: 'Evento atrasado: el estado no se toca.', ignorado: null }
+  }
 
   let nuevo: string | null
   if (a.estadoStripe === 'past_due' || a.estadoStripe === 'unpaid') nuevo = 'impago'
   else if (a.estadoStripe === 'active' || a.estadoStripe === 'trialing')
     nuevo = a.cancelaAlFinal || a.cancelaAt ? 'cancela' : 'activo'
   else nuevo = null // incomplete, paused…: el estado no cambia
-  const cancelaAt = nuevo === 'cancela' ? (a.cancelaAt ?? a.periodoFin) : null
+  // La baja programada se guarda sea cual sea el estado (un impago con la
+  // cancelación ya pedida no la pierde: al pagar vuelve a «cancela»).
+  const cancelaAt = a.cancelaAlFinal || a.cancelaAt ? (a.cancelaAt ?? a.periodoFin) : null
 
   await c.query(
     `UPDATE public.clientes
         SET stripe_subscription_id = $2,
             stripe_price_id = coalesce($3, stripe_price_id),
             plan_nombre = coalesce($4, plan_nombre),
-            cuota = coalesce($5, cuota),
+            cuota = CASE WHEN $10 AND cuota IS NOT NULL THEN cuota ELSE coalesce($5, cuota) END,
             estado = coalesce($6, estado),
             baja_at = CASE WHEN $6 IS NOT NULL THEN NULL ELSE baja_at END,
-            cancela_at = CASE WHEN $6 IS NULL THEN cancela_at ELSE $7::timestamptz END,
+            cancela_at = $7::timestamptz,
             proximo_cobro = CASE WHEN $6 = 'cancela' THEN NULL ELSE coalesce($8, proximo_cobro) END,
             impago_desde = CASE WHEN $6 = 'impago' THEN coalesce(impago_desde, $9::timestamptz)
                                 WHEN $6 IS NOT NULL THEN NULL ELSE impago_desde END,
             proximo_reintento = CASE WHEN $6 IS NOT NULL AND $6 <> 'impago' THEN NULL ELSE proximo_reintento END,
             actualizado_at = now()
       WHERE id = $1`,
-    [cl.id, a.suscripcion, a.priceId, a.priceId || cuota != null ? plan : null, cuota, nuevo, cancelaAt, a.periodoFin, a.fecha],
+    [
+      cl.id,
+      a.suscripcion,
+      a.priceId,
+      a.priceId || cuota != null ? plan : null,
+      cuota,
+      nuevo,
+      cancelaAt,
+      a.periodoFin,
+      a.fecha,
+      a.conDescuento,
+    ],
   )
 
   const antes = cl.estado
-  if (nuevo === 'cancela' && antes !== 'cancela') {
+  if (nuevo === 'cancela' && antes === 'impago' && cl.cancela_at) {
+    // La cancelación ya estaba anotada (la pidió estando en impago).
+    await anotar(c, cl.id, 'reactivacion', 'La suscripción vuelve a estar al día (sigue cancelada).', ev.id)
+  } else if (nuevo === 'cancela' && antes !== 'cancela') {
     await anotar(c, cl.id, 'cancelacion', `Ha cancelado: se da de baja el ${fechaCorta(cancelaAt ?? a.fecha)}.`, ev.id)
   } else if (nuevo === 'activo' && antes === 'cancela') {
     await anotar(c, cl.id, 'reactivacion', 'Ha retirado la cancelación.', ev.id)
@@ -1012,11 +1199,14 @@ async function aplicarSuscripcion(c: Conexion, ev: EventoInterpretado, a: Extrac
   } else if (nuevo === 'activo' && (antes === 'baja' || antes === 'pago_unico')) {
     await anotar(c, cl.id, 'alta', 'Suscripción activa.', ev.id)
   }
+  if (cancelaAt && nuevo !== 'cancela' && !cl.cancela_at) {
+    await anotar(c, cl.id, 'cancelacion', `Ha cancelado: se dará de baja el ${fechaCorta(cancelaAt)}.`, ev.id)
+  }
   const cuotaAntes = cl.cuota == null ? null : Number(cl.cuota)
-  if (cuota != null && cuotaAntes != null && cuota !== cuotaAntes) {
+  if (cuota != null && cuotaAntes != null && cuota !== cuotaAntes && !a.conDescuento) {
     await anotar(c, cl.id, 'plan', `Cambio de cuota: ${euros(cuotaAntes)} → ${euros(cuota)}/mes.`, ev.id, cuota)
   }
-  return { id: cl.id, nota: null }
+  return { id: cl.id, nota: null, ignorado: null }
 }
 
 async function aplicarBaja(c: Conexion, ev: EventoInterpretado, a: Extract<Accion, { tipo: 'suscripcion_borrada' }>) {
@@ -1070,18 +1260,26 @@ export async function aplicarEvento(c: Conexion, ev: EventoInterpretado, payload
   let nota: string | null = null
   switch (a.tipo) {
     case 'checkout':
-      clienteId = await aplicarCheckout(c, ev, a)
+    case 'checkout_fallido':
+    case 'factura_fallida': {
+      const r =
+        a.tipo === 'checkout'
+          ? await aplicarCheckout(c, ev, a)
+          : a.tipo === 'checkout_fallido'
+            ? await aplicarCheckoutFallido(c, ev, a)
+            : await aplicarFacturaFallida(c, ev, a)
+      clienteId = r.id
+      ignorado = r.ignorado
       break
+    }
     case 'factura_pagada':
       clienteId = await aplicarFacturaPagada(c, ev, a)
-      break
-    case 'factura_fallida':
-      clienteId = await aplicarFacturaFallida(c, ev, a)
       break
     case 'suscripcion': {
       const r = await aplicarSuscripcion(c, ev, a)
       clienteId = r.id
       nota = r.nota
+      ignorado = r.ignorado
       break
     }
     case 'suscripcion_borrada': {

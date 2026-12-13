@@ -4,8 +4,14 @@
  *   POST, sin sesión (el login no protege esta ruta: ver `src/proxy.ts`). La
  *   protege la firma `Stripe-Signature` con `STRIPE_WEBHOOK_SECRET`.
  *
- *   · 400: firma mala o caducada, cuerpo que no es un evento, o evento de
- *     otro modo (`livemode` distinto de `STRIPE_MODO`). No se guarda nada.
+ *   · 400: firma mala o caducada, o cuerpo que no es un evento. No se guarda
+ *     nada.
+ *   · 200 `ignorado`: evento de otro modo (`livemode` distinto de
+ *     `STRIPE_MODO`). Un 400 haría que Stripe lo reintentara durante días y
+ *     acabara desactivando el endpoint. Solo se avisa en el log: NO se guarda
+ *     en `stripe_eventos`, porque la base es la misma para los dos modos y una
+ *     fila `ignorado` con ese `evt_…` haría que el despliegue de su modo lo
+ *     tomara por ya procesado.
  *   · 200: procesado, ignorado o repetido (idempotente por `evt_…`).
  *   · 500: fallo al procesarlo. El evento queda `error` y Stripe lo reintenta
  *     (hasta 3 días).
@@ -14,9 +20,10 @@
  * cual; un JSON vuelto a serializar no coincidiría.
  */
 
-import { livemodeVisible, modoStripe } from '@/lib/clientes/modo'
-import { verificarFirma } from '@/lib/clientes/stripe-firma'
-import { EventoInvalido, interpretar, procesarEvento } from '@/lib/clientes/stripe-eventos'
+// Rutas relativas con extensión: así las pruebas de node pueden importar la ruta.
+import { livemodeVisible, modoStripe } from '../../../../lib/clientes/modo.ts'
+import { verificarFirma } from '../../../../lib/clientes/stripe-firma.ts'
+import { EventoInvalido, interpretar, procesarEvento } from '../../../../lib/clientes/stripe-eventos.ts'
 
 // `node:crypto` y `pg`: runtime de Node, nunca Edge.
 export const runtime = 'nodejs'
@@ -46,7 +53,9 @@ export async function POST(peticion: Request) {
     throw e
   }
   if (livemode !== livemodeVisible()) {
-    return json({ error: `Evento ${livemode ? 'live' : 'test'} en un despliegue ${modoStripe()}.` }, 400)
+    const motivo = `Evento ${livemode ? 'live' : 'test'} en un despliegue ${modoStripe()}.`
+    console.warn('[stripe]', motivo, 'Revisa a qué URL apunta el endpoint en Stripe.')
+    return json({ recibido: true, resultado: 'ignorado', motivo }, 200)
   }
 
   try {

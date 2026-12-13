@@ -122,6 +122,7 @@ for (const forma of FORMAS) {
       periodoFin: iso(FIN),
       priceId: CUOTA_19,
       cuota: 19,
+      conDescuento: false,
       fecha: iso(T0),
     })
   })
@@ -148,6 +149,69 @@ for (const forma of FORMAS) {
     }
   })
 }
+
+// ── Cuota mensual desde la factura (13/12/2026) ──
+
+const lineasDeFactura = (f: Record<string, unknown>) => (f.lines as { data: Record<string, unknown>[] }).data
+
+test('invoice.paid (vieja): precio desconocido anual → cuota mensual (/12), no el importe del periodo', () => {
+  const f = factura('vieja', {
+    id: 'in_30', customer: 'cus_1', subscription: 'sub_1',
+    lineas: [{ price: 'price_anual', amount: 22800, recurrente: true, fin: FIN }],
+  })
+  ;(lineasDeFactura(f)[0].price as Record<string, unknown>).recurring = { interval: 'year', interval_count: 1 }
+  const a = interpretar(evento('evt_30', 'invoice.paid', f)).accion
+  assert.equal(a.tipo === 'factura_pagada' && a.importe, 228)
+  assert.equal(a.tipo === 'factura_pagada' && a.cuota, 19)
+})
+
+test('invoice.paid (nueva): precio desconocido sin intervalo → cuota null (no pisa la del cliente)', () => {
+  const f = factura('nueva', {
+    id: 'in_31', customer: 'cus_1', subscription: 'sub_1',
+    lineas: [{ price: 'price_desconocido', amount: 5700, recurrente: true, fin: FIN }],
+  })
+  const a = interpretar(evento('evt_31', 'invoice.paid', f)).accion
+  assert.equal(a.tipo === 'factura_pagada' && a.cuota, null)
+  assert.equal(a.tipo === 'factura_pagada' && a.lineas[0].mensual, null)
+  // El precio conocido de `planes.ts` sí es mensual en la forma nueva.
+  const g = factura('nueva', { id: 'in_32', customer: 'cus_1', subscription: 'sub_1', lineas: [{ price: CUOTA_19, amount: 1900, recurrente: true, fin: FIN }] })
+  const b = interpretar(evento('evt_32', 'invoice.paid', g)).accion
+  assert.equal(b.tipo === 'factura_pagada' && b.cuota, 19)
+})
+
+for (const forma of FORMAS) {
+  test(`invoice.paid (${forma}): la cuota descuenta los descuentos de la línea, sin contarlos dos veces`, () => {
+    const f = factura(forma, { id: 'in_33', customer: 'cus_1', subscription: 'sub_1', lineas: [{ price: CUOTA_19, amount: 1900, recurrente: true, fin: FIN }] })
+    lineasDeFactura(f)[0].discount_amounts = [{ amount: 400, discount: 'di_1' }]
+    let a = interpretar(evento('evt_33', 'invoice.paid', f)).accion
+    assert.equal(a.tipo === 'factura_pagada' && a.cuota, 15)
+    // Las dos formas a la vez (mismo descuento) y un crédito que no es descuento.
+    lineasDeFactura(f)[0].pretax_credit_amounts = [
+      { amount: 400, type: 'discount', discount: 'di_1' },
+      { amount: 100, type: 'credit_balance_transaction' },
+    ]
+    a = interpretar(evento('evt_34', 'invoice.paid', f)).accion
+    assert.equal(a.tipo === 'factura_pagada' && a.cuota, 15)
+    // Solo `pretax_credit_amounts`.
+    delete lineasDeFactura(f)[0].discount_amounts
+    a = interpretar(evento('evt_35', 'invoice.paid', f)).accion
+    assert.equal(a.tipo === 'factura_pagada' && a.cuota, 15)
+  })
+}
+
+test('customer.subscription.updated con descuento → conDescuento', () => {
+  const s = suscripcion('nueva', { id: 'sub_1', customer: 'cus_1', status: 'active', fin: FIN }) as Record<string, unknown>
+  s.discounts = ['di_1']
+  const a = interpretar(evento('evt_36', 'customer.subscription.updated', s)).accion
+  assert.equal(a.tipo === 'suscripcion' && a.conDescuento, true)
+})
+
+test('checkout.session.async_payment_failed → checkout_fallido', () => {
+  const s = sesion({ id: 'cs_40', mode: 'subscription', customer: 'cus_40', subscription: 'sub_40', total: 1900, pagado: false })
+  assert.deepEqual(interpretar(evento('evt_40', 'checkout.session.async_payment_failed', s)).accion, {
+    tipo: 'checkout_fallido', sesionId: 'cs_40', clienteStripe: 'cus_40', suscripcion: 'sub_40',
+  })
+})
 
 test('eventos que no usamos → ignorar', () => {
   const a = interpretar(evento('evt_20', 'customer.created', { id: 'cus_1', object: 'customer' })).accion

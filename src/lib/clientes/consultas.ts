@@ -21,7 +21,8 @@ import { consulta, pool } from '@/lib/db'
 import { diaMadrid, esMes, mesMadrid } from './dinero.ts'
 import { livemodeVisible } from './modo.ts'
 import { nombreEnlace } from './planes.ts'
-import { claveTelefono, RE_LEAD_KEY, ticketACliente, type Conexion } from './stripe-eventos.ts'
+import { SQL_SERIE_MRR } from './serie-mrr.ts'
+import { claveTelefono, RE_LEAD_KEY, ticketACliente, vincularAMano, type Conexion } from './stripe-eventos.ts'
 
 // ───────────────────────── Tipos ─────────────────────────
 
@@ -510,18 +511,7 @@ export async function resumen(): Promise<Resumen> {
       [lm],
     ),
     consulta<Fila>(
-      `WITH meses AS (
-         SELECT generate_series(
-                  date_trunc('month', now() AT TIME ZONE 'Europe/Madrid') - interval '11 months',
-                  date_trunc('month', now() AT TIME ZONE 'Europe/Madrid'),
-                  interval '1 month') AS m)
-       SELECT to_char(m, 'YYYY-MM') AS mes,
-              coalesce((SELECT sum(c.cuota) FROM public.clientes c
-                         WHERE c.livemode = $1 AND c.cuota IS NOT NULL AND c.estado <> 'pago_unico'
-                           AND c.alta_at < ((m + interval '1 month') AT TIME ZONE 'Europe/Madrid')
-                           AND (c.baja_at IS NULL OR c.baja_at >= ((m + interval '1 month') AT TIME ZONE 'Europe/Madrid'))),
-                       0) AS mrr
-         FROM meses ORDER BY m`,
+      SQL_SERIE_MRR,
       [lm],
     ),
     consulta<Fila>(
@@ -1020,9 +1010,12 @@ export async function ultimosEventosStripe(n = 10): Promise<EventoStripe[]> {
 // ───────────────────────── Escrituras ─────────────────────────
 
 /**
- * «Sin asignar» → vincular a un lead (o cambiar el lead). Pasa su ticket a
- * «Cliente» (en un SAVEPOINT: si falla, queda anotado y el vínculo se guarda).
- * Devuelve si el ticket se movió.
+ * «Sin asignar» → vincular a un lead (o cambiar el lead). Si es un cliente de
+ * Stripe y el lead ya tenía uno manual (o de pago único sin suscripción), ese
+ * queda sustituido, como en el webhook: un solo cliente vigente por lead (si
+ * no, la cuota contaría dos veces en el MRR). Pasa su ticket a «Cliente» (en
+ * un SAVEPOINT: si falla, queda anotado y el vínculo se guarda). Devuelve si
+ * el ticket se movió.
  */
 export async function vincularLead(clienteId: number, leadKey: string): Promise<{ ticket: boolean }> {
   if (!RE_LEAD_KEY.test(leadKey)) throw new ErrorClientes('lead_key inválido.', 400)
@@ -1031,19 +1024,17 @@ export async function vincularLead(clienteId: number, leadKey: string): Promise<
     const { rows } = await c.query('SELECT title FROM public.leads WHERE lead_key = $1', [leadKey])
     if (!rows[0]) throw noExiste('El lead')
     if (cl.lead_key === leadKey) return { ticket: false }
-    await c.query(
-      `UPDATE public.clientes SET lead_key = $2, asignacion = 'manual', actualizado_at = now() WHERE id = $1`,
-      [clienteId, leadKey],
-    )
-    await anotar(c, clienteId, 'vinculacion', `Vinculado a mano al lead «${txt(rows[0].title) ?? leadKey}».`)
-    const ticket = await ticketACliente(
+    const ticket = await vincularAMano(
       c,
-      clienteId,
+      {
+        id: clienteId,
+        origen: String(cl.origen),
+        livemode: Boolean(cl.livemode),
+        planNombre: txt(cl.plan_nombre),
+        cuota: num(cl.cuota),
+      },
       leadKey,
-      `Cliente · ${txt(cl.plan_nombre) ?? 'vinculado desde Clientes'}`,
-      num(cl.cuota),
-      null,
-      'ysst',
+      txt(rows[0].title),
     )
     return { ticket }
   })

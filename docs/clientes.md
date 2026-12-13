@@ -18,7 +18,7 @@
 | `STRIPE_WEBHOOK_SECRET` | `whsec_…` del endpoint de ese entorno | Production (live) y Preview (sandbox) |
 | `STRIPE_MODO` | `live` en Production, `test` en Preview | Ambos |
 
-`STRIPE_MODO` decide qué datos se ven: la base es la misma para producción y vista previa, así que cada fila de Stripe guarda `livemode` y la app solo enseña las de su modo (los clientes manuales cuentan como `live`). El webhook rechaza (400, sin guardar) un evento cuyo `livemode` no coincide con su modo.
+`STRIPE_MODO` decide qué datos se ven: la base es la misma para producción y vista previa, así que cada fila de Stripe guarda `livemode` y la app solo enseña las de su modo (los clientes manuales cuentan como `live`). Un evento cuyo `livemode` no coincide con su modo responde **200 `ignorado`** (un 400 haría que Stripe lo reintentara días y acabara desactivando el endpoint) y solo se avisa en el log: no se guarda en `stripe_eventos`, porque la base es compartida y una fila `ignorado` con ese `evt_…` haría que el despliegue de su modo lo tomara por ya procesado.
 
 ## Modelo de datos (migración `20261213100000_clientes.sql`, solo añade)
 
@@ -33,16 +33,19 @@
 
 | Evento | Qué hace |
 |---|---|
-| `checkout.session.completed` | Crea o completa el cliente (por `customer`). Busca el lead: `client_reference_id` → teléfono exacto y único (`phone_normalizado`) → email exacto y único (`tickets.email_contacto`). Sin coincidencia segura: `asignacion = 'pendiente'` («Sin asignar»). Con lead: pasa su ticket a «Cliente» (ver abajo). Modo `payment` (pago único): registra el cobro y `estado = 'pago_unico'`. |
-| `invoice.paid` | Cobro pagado (clave: id de la factura de Stripe), `proximo_cobro`, quita el impago. Si el cliente aún no existe (llega antes que el checkout), lo crea como pendiente. |
-| `invoice.payment_failed` | Cobro fallido (id de factura + intento), `estado = 'impago'`, `proximo_reintento`. |
-| `customer.subscription.updated` | `cancel_at_period_end` / `cancel_at` → `cancela`; `past_due`/`unpaid` → `impago`; `active` → `activo`. Plan, cuota y `proximo_cobro`. |
+| `checkout.session.completed` y `checkout.session.async_payment_succeeded` | Crea o completa el cliente (por `customer`). Busca el lead: `client_reference_id` → teléfono exacto y único (`phone_normalizado`) → email exacto y único (`tickets.email_contacto`). Sin coincidencia segura: `asignacion = 'pendiente'` («Sin asignar»). Con lead: pasa su ticket a «Cliente» (ver abajo). Modo `payment` (pago único): registra el cobro y `estado = 'pago_unico'`. Con `payment_status = 'unpaid'` (pago asíncrono: SEPA, transferencia…) no crea cliente ni cambia su estado (solo una nota si ya existe; si no, `ignorado`): lo completa `async_payment_succeeded`. Las tarjetas son síncronas y llegan ya `paid`. |
+| `checkout.session.async_payment_failed` | Solo una nota en el historial del cliente (si existe); el estado no cambia. |
+| `invoice.paid` | Cobro pagado (clave: id de la factura de Stripe), `proximo_cobro`, quita el impago (vuelve a `cancela` si tenía una baja programada aún por llegar; si no, a `activo`). Si el cliente aún no existe (llega antes que el checkout), lo crea como pendiente. Cuota: ver abajo. |
+| `invoice.payment_failed` | Cobro fallido (id de factura + intento), `proximo_reintento` y `estado = 'impago'` **solo si la factura es de la suscripción**: un pago suelto que falla no deja en impago a un suscrito. Un pago suelto fallido sin cliente se ignora (no se crea un cliente que nunca pagó). |
+| `customer.subscription.updated` | `cancel_at_period_end` / `cancel_at` → `cancela`; `past_due`/`unpaid` → `impago`; `active` → `activo`. `cancela_at` se guarda sea cual sea el estado (una cancelación pedida en impago no se pierde). Plan, cuota y `proximo_cobro`. Una suscripción `incomplete` sin cliente no crea ninguno. |
 | `customer.subscription.deleted` | `baja`, `baja_at`; si la web está publicada, `web_estado = 'despublicar'`. |
 | Cualquier otro | `ignorado`. |
 
 - **Idempotencia:** `insert … on conflict do nothing` sobre `stripe_eventos`; un repetido solo suma `repeticiones` y responde 200.
 - **Errores:** el evento queda `error` y responde 500 para que Stripe lo reintente (hasta 3 días).
 - **Ticket a «Cliente»** (actor `sistema`, en un SAVEPOINT: si falla, se anota en el historial y el cliente se guarda igual): ticket abierto Sin web → `cerrar_ticket_sin_web(…, 'cliente', …)`; abierto Con web → `mover_ticket_libre(…, 'cliente', 'sistema', …)`; sin ticket → `crear_ticket_sin_web` + cerrar como cliente.
+- **Cuota (€/mes):** siempre mensual. De la factura: líneas recurrentes sin prorrateo, con el intervalo de `planes.ts` (mensual) o de `price.recurring` / `plan.interval` (forma antigua); anual → /12. Si de alguna línea no se sabe el intervalo (forma 2025+ con un precio que no está en `planes.ts`), la factura **no toca** la cuota. Descuentos: se resta lo que trae la línea en `discount_amounts` o `pretax_credit_amounts` (tipo `discount`; si vienen las dos, la mayor), así que el MRR es lo que de verdad se cobra (un descuento de un solo mes baja la cuota ese mes hasta la factura siguiente). `customer.subscription.updated` calcula a precio de lista y, si la suscripción tiene descuentos, no pisa la cuota que ya hay.
+- **Sustituidos:** un cliente con `sustituido_por` es una baja que nunca revive. Si un evento casa con él (por su cliente de Stripe, suscripción o sesión), se aplica al que lo sustituye.
 - Compatibilidad de versiones de la API de Stripe: la suscripción de una factura puede venir en `invoice.subscription` (antigua) o en `invoice.parent.subscription_details.subscription` (2025+); el fin de periodo, en `subscription.current_period_end` o en `items.data[0].current_period_end`.
 
 ## Pantallas
@@ -54,4 +57,5 @@ Fase 1: selector, barra de Clientes (y barra inferior del móvil), «Resumen», 
 - **MRR** = suma de `cuota` de `activo` + `cancela` + `impago`. **En riesgo** = la de `cancela` + `impago`.
 - **Clientes activos** = `activo` + `cancela` + `impago`.
 - Los clientes «Sin asignar» (`asignacion = 'pendiente'`) no cuentan en MRR, activos ni bienvenida hasta vincularlos; su pago sale en rojo en «Últimos movimientos». «Cancela pronto»: cancelaciones en los próximos 31 días.
-- **MRR a fin de mes** (gráfico de 12 meses): clientes con cuota cuyo `alta_at` ≤ fin de mes y sin `baja_at` antes de fin de mes.
+- **MRR a fin de mes** (gráfico de 12 meses, `serie-mrr.ts`): clientes con cuota cuyo `alta_at` ≤ fin de mes y sin `baja_at` antes de fin de mes, con las mismas exclusiones que la cifra (ni «Sin asignar» ni sustituidos).
+- **Un solo cliente vigente por lead:** al vincular un cliente de Stripe a un lead (el webhook o Ysst a mano desde «Sin asignar»), el cliente manual del lead (o uno de pago único sin suscripción) queda sustituido (`sustituido_por`, baja con la fecha de su alta) y le pasa notas, web y contacto. Si no, la cuota contaría dos veces.

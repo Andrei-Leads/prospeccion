@@ -4,6 +4,15 @@
 
 ## 13/12/2026
 
+- **Código — webhook de Stripe y «Clientes», arreglos de la revisión** (`docs/clientes.md`; migración sin cambios):
+  - Vincular a mano un cliente de Stripe desde «Sin asignar» sustituye al cliente manual (o de pago único) del lead, como ya hacía el webhook: un solo cliente vigente y una sola cuota en el MRR.
+  - El gráfico «MRR a fin de mes» excluye «Sin asignar» y sustituidos, como la cifra del MRR.
+  - Cuota siempre mensual: la factura usa el intervalo del precio (o `planes.ts`) y resta los descuentos de la línea; si no sabe el intervalo, no toca la cuota. Una suscripción con descuento no la devuelve al precio de lista.
+  - Una cancelación pedida en impago se guarda; al pagar, vuelve a «cancela». Un pago suelto fallido ya no deja en impago a un suscrito.
+  - Evento del otro modo (live/test): 200 `ignorado` en vez de 400 (Stripe no lo reintenta días ni desactiva el endpoint); no se guarda.
+  - Pagos asíncronos: un checkout `unpaid` no crea cliente ni alta; lo completa `async_payment_succeeded`; `async_payment_failed` solo deja una nota.
+  - Un evento que casa con un cliente sustituido se aplica al que lo sustituye (antes podía violar `clientes_sustituido_check` y dar 500 en bucle).
+
 - **Código — app «Clientes», repaso de calidad** (todas las pantallas a 1440 y 390, claro y oscuro, casos extremos y teclado):
   - Los cobros de un cliente «Sin asignar» ya no salen en «Facturas pendientes» ni en su contador ni en «Para hacer» hasta vincularlos (en «Cobros» ya tenían «Vincular»; así está en el canvas).
   - «Webs»: tras «Despublicar», primero las de clientes que cancelan o no pagan.
