@@ -9,6 +9,8 @@ import { consulta } from '@/lib/db'
 import { esVersion, exigirSesion, idDeRuta, leerCuerpo, malaPeticion, responderError } from '@/lib/tickets-api'
 import { esCierreSw, esEtapaSw, esMotivoNo } from '@/lib/sin-web'
 import { briefDeLead, lineaDeTiempo, ticketDeLead } from '@/lib/ficha-v2'
+import { clienteAlCerrarComoCliente } from '@/lib/clientes/crm'
+import { traducirErrorClientes } from '@/lib/clientes/consultas'
 
 /** Panel lateral del tablero: brief, ticket y últimos movimientos del lead. */
 export async function GET(_p: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -108,7 +110,23 @@ export async function POST(peticion: Request, { params }: { params: Promise<{ id
         [id, t.version, 'seguimiento', 'ysst', null],
       )
     }
-    return NextResponse.json({ ok: true, etapa: t?.etapa, version: t?.version })
+    // Cerrado como «Cliente»: su ficha en «Clientes» («Sin Stripe») si aún no
+    // tiene una. Si falla, el cierre ya está hecho: se avisa y nada más.
+    let aviso: string | undefined
+    if (accion === 'cerrar' && c.a === 'cliente' && t?.etapa === 'cliente') {
+      try {
+        await clienteAlCerrarComoCliente(id, {
+          alta: importe(c.alta),
+          cuota: importe(c.cuota),
+          inicio: esDia(c.inicio) ? c.inicio : null,
+          nota: texto(c.nota),
+        })
+      } catch (e) {
+        console.error('[sin-web] cliente al cerrar como cliente:', e)
+        aviso = `No se ha creado en «Clientes»: ${traducirErrorClientes(e)?.error ?? 'error inesperado.'} Añádelo a mano desde «Clientes».`
+      }
+    }
+    return NextResponse.json({ ok: true, etapa: t?.etapa, version: t?.version, aviso })
   } catch (e) {
     return responderError(e, `sin-web ${String(accion)}`)
   }

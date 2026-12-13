@@ -159,6 +159,7 @@ export function TicketSinWeb({
   mensaje,
   ahora,
   agendar,
+  clienteId = null,
 }: {
   t: FilaSw
   brief: Brief | null
@@ -172,6 +173,8 @@ export function TicketSinWeb({
   ahora: string
   /** `?agendar=1`: se llega desde «Interesado» en la ficha. */
   agendar: boolean
+  /** Cerrado como «Cliente»: su ficha en «Clientes», si ya existe. */
+  clienteId?: number | null
 }) {
   const router = useRouter()
   const recargar = () => router.refresh()
@@ -530,6 +533,12 @@ export function TicketSinWeb({
                       ? `Perdido · ${t.motivoPerdida ? ETIQUETA_MOTIVO[t.motivoPerdida as MotivoNo] ?? t.motivoPerdida : '—'}`
                       : `En pausa hasta el ${t.pausaHasta ? diaCorto(t.pausaHasta) : '—'}`}
                 </p>
+                {t.etapa === 'cliente' && clienteId != null && (
+                  <Link href={`/clientes/${clienteId}`} className="btn p lg" style={{ alignSelf: 'flex-start' }}>
+                    <Ic n="euro" />
+                    Cliente en Clientes ›
+                  </Link>
+                )}
               </section>
             )}
 

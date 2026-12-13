@@ -2,7 +2,9 @@
 
 /**
  * Diálogos de cierre de un ticket Sin web (lienzo «Dialogos»): Perdido,
- * En pausa y Cliente. Llaman a `cerrar_ticket_sin_web` por la API.
+ * En pausa y Cliente. Llaman a `cerrar_ticket_sin_web` por la API. Al cerrar
+ * como cliente, la API crea además su cliente «Sin Stripe» en «Clientes» si
+ * aún no tiene uno (fase 4); si eso falla, llega un `aviso` y se enseña.
  */
 
 import { useEffect, useRef, useState } from 'react'
@@ -73,6 +75,8 @@ export function DialogoCierre({
         return
       }
       toast.success(tipo === 'cliente' ? 'Cerrado como cliente' : tipo === 'perdido' ? 'Cerrado como perdido' : 'Puesto en pausa')
+      // El ticket ya está cerrado; solo falló crear el cliente en «Clientes».
+      if (typeof d.aviso === 'string') toast.warning(d.aviso)
       onHecho()
     } catch {
       toast.error('No hay conexión con el servidor.')
@@ -152,7 +156,13 @@ export function DialogoCierre({
         {tipo === 'cliente' && (
           <>
             <h2 id="dlg-titulo" style={{ fontSize: 18, fontWeight: 600 }}>¿Cerrar como cliente?</h2>
-            <p className="t2" style={{ fontSize: 14 }}>{nombre} pasa a «Cerrados · Cliente». Cuenta en «Números» este mes.</p>
+            <p className="t2" style={{ fontSize: 14 }}>
+              {nombre} pasa a «Cerrados · Cliente». Cuenta en «Números» este mes y se crea en «Clientes» como «Sin Stripe» si no ha llegado ningún pago.
+            </p>
+            <p className="t2" style={{ fontSize: 14, display: 'flex', gap: 8, alignItems: 'center' }}>
+              <Ic n="link" t="s" className="tn" />
+              Si paga por Stripe, se enlazará solo.
+            </p>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 10 }}>
               <label style={fl}>
                 Alta (€)

@@ -631,6 +631,77 @@ export async function ticketACliente(
   }
 }
 
+/**
+ * Cliente creado a mano («Sin Stripe», p. ej. al cerrar el ticket como
+ * «Cliente») que espera su pago de Stripe: del mismo lead, vigente y del mismo
+ * modo (los manuales son live: un pago de prueba nunca lo toca). Bloqueado.
+ */
+async function manualDelLead(c: Conexion, ev: EventoInterpretado, leadKey: string, salvo: number | null = null) {
+  return una<FilaCliente>(
+    c,
+    `SELECT ${COLUMNAS_CLIENTE} FROM public.clientes
+      WHERE lead_key = $1 AND origen = 'manual' AND livemode = $2 AND estado <> 'baja' AND id IS DISTINCT FROM $3
+      ORDER BY id DESC LIMIT 1 FOR UPDATE`,
+    [leadKey, ev.livemode, salvo],
+  )
+}
+
+/**
+ * El checkout llega antes que nada de Stripe y su lead ya tiene un cliente
+ * manual: ese cliente pasa a ser el de Stripe (no se crea otro).
+ */
+async function adoptarManual(
+  c: Conexion,
+  ev: EventoInterpretado,
+  a: Extract<Accion, { tipo: 'checkout' }>,
+): Promise<FilaCliente | null> {
+  const m = await buscarLeadSeguro(c, { referencia: a.referencia, telefono: a.contacto.telefono, email: a.contacto.email })
+  if (!m) return null
+  const cl = await manualDelLead(c, ev, m.leadKey)
+  if (!cl) return null
+  await c.query(
+    `UPDATE public.clientes
+        SET origen = 'stripe', stripe_customer_id = $2, stripe_checkout_session_id = $3, actualizado_at = now()
+      WHERE id = $1`,
+    [cl.id, a.clienteStripe, a.sesionId],
+  )
+  await anotar(c, cl.id, 'vinculacion', `Pago de Stripe enlazado a este cliente, dado de alta sin Stripe (${m.motivo}).`, ev.id)
+  return cl
+}
+
+/**
+ * Stripe se adelantó al checkout (la factura creó un cliente «Sin asignar») y
+ * el lead ya tenía un cliente manual. El historial no se puede mover (es
+ * inmutable), así que manda el de Stripe: hereda las notas, la web y el
+ * contacto que le falten, y el manual se cierra como sustituido (baja con la
+ * fecha de su alta, para que no cuente en el MRR de ningún mes).
+ */
+async function sustituirManual(c: Conexion, ev: EventoInterpretado, cl: FilaCliente, leadKey: string): Promise<void> {
+  const m = await manualDelLead(c, ev, leadKey, cl.id)
+  if (!m) return
+  await c.query(
+    `UPDATE public.clientes s
+        SET notas = coalesce(s.notas, m.notas),
+            contacto_nombre = coalesce(s.contacto_nombre, m.contacto_nombre), email = coalesce(s.email, m.email),
+            telefono = coalesce(s.telefono, m.telefono), nif = coalesce(s.nif, m.nif), direccion = coalesce(s.direccion, m.direccion),
+            web_dominio = coalesce(s.web_dominio, m.web_dominio), web_url = coalesce(s.web_url, m.web_url),
+            web_repo = coalesce(s.web_repo, m.web_repo),
+            alta_at = least(s.alta_at, m.alta_at), actualizado_at = now()
+       FROM public.clientes m
+      WHERE s.id = $1 AND m.id = $2`,
+    [cl.id, m.id],
+  )
+  await c.query(
+    `UPDATE public.clientes
+        SET estado = 'baja', baja_at = alta_at, cancela_at = NULL, proximo_cobro = NULL,
+            impago_desde = NULL, proximo_reintento = NULL, actualizado_at = now()
+      WHERE id = $1`,
+    [m.id],
+  )
+  await anotar(c, m.id, 'baja', `Sustituido por el cliente de Stripe #${cl.id}: el pago llegó por Stripe.`, ev.id)
+  await anotar(c, cl.id, 'vinculacion', `Sustituye al cliente #${m.id}, dado de alta sin Stripe.`, ev.id)
+}
+
 async function vincularSiSeguro(
   c: Conexion,
   ev: EventoInterpretado,
@@ -654,6 +725,7 @@ async function vincularSiSeguro(
   const lead = await una<{ title: string | null }>(c, 'SELECT title FROM public.leads WHERE lead_key = $1', [m.leadKey])
   await anotar(c, cl.id, 'vinculacion', `Vinculado al lead «${lead?.title ?? m.leadKey}» (${m.motivo}).`, ev.id)
   const cuota = cl.cuota == null ? null : Number(cl.cuota)
+  await sustituirManual(c, ev, cl, m.leadKey)
   await ticketACliente(c, cl.id, m.leadKey, `Pago en Stripe · ${cl.plan_nombre ?? 'cliente'}`, cuota, ev.id, 'stripe')
 }
 
@@ -661,6 +733,8 @@ async function vincularSiSeguro(
 
 async function aplicarCheckout(c: Conexion, ev: EventoInterpretado, a: Extract<Accion, { tipo: 'checkout' }>) {
   let cl = await buscarCliente(c, { clienteStripe: a.clienteStripe, suscripcion: a.suscripcion, sesion: a.sesionId })
+  // Su lead ya tenía un cliente «Sin Stripe»: ese pasa a ser el de Stripe.
+  cl ??= await adoptarManual(c, ev, a)
   const plan = a.modo === 'payment' ? nombrePlan(null, a.importe, false) : null
   const enlace = nombreEnlace(a.enlacePago)
 

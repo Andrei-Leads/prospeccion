@@ -12,6 +12,8 @@ import { mensajeConfirmacion, pipelineDeTicket, ticketSinWeb } from '@/lib/sin-w
 import { briefDeLead, lineaDeTiempo, ticketDeLead } from '@/lib/ficha-v2'
 import { consulta } from '@/lib/db'
 import { hayUsuario } from '@/lib/supabase/servidor'
+// Cerrado como «Cliente»: «Cliente en Clientes ›» (fase 4). Nunca falla.
+import { clienteDeLead } from '@/lib/clientes/crm'
 
 export const dynamic = 'force-dynamic'
 
@@ -35,7 +37,7 @@ export default async function PaginaTicket({
   if ((await pipelineDeTicket(n)) === 'sin_web') {
     const t = await ticketSinWeb(n)
     if (!t) notFound()
-    const [brief, ticketLead, tiempo, informes, tareas, pila] = await Promise.all([
+    const [brief, ticketLead, tiempo, informes, tareas, pila, cliente] = await Promise.all([
       briefDeLead(t.leadKey),
       ticketDeLead(t.leadKey),
       lineaDeTiempo(t.leadKey),
@@ -52,6 +54,7 @@ export default async function PaginaTicket({
         "SELECT split_part(datos->'posible_dueno'->>'nombre', ' ', 1) AS nombre FROM fichas WHERE lead_key = $1",
         [t.leadKey],
       ).catch(() => []),
+      t.etapa === 'cliente' ? clienteDeLead(t.leadKey) : null,
     ])
     const inf: InformeResumen[] = informes.map((i) => ({
       tipo: i.tipo,
@@ -80,11 +83,20 @@ export default async function PaginaTicket({
         mensaje={mensajeConfirmacion(pila[0]?.nombre || null, t)}
         ahora={new Date().toISOString()}
         agendar={agendar === '1'}
+        clienteId={cliente?.id ?? null}
       />
     )
   }
 
   const ticket = await obtenerTicket(n)
   if (!ticket) notFound()
-  return <DetalleTicket key={`${ticket.id}-${ticket.version}`} ticket={ticket} ahora={new Date().toISOString()} />
+  const cliente = ticket.etapa === 'cliente' ? await clienteDeLead(ticket.leadKey) : null
+  return (
+    <DetalleTicket
+      key={`${ticket.id}-${ticket.version}`}
+      ticket={ticket}
+      ahora={new Date().toISOString()}
+      clienteId={cliente?.id ?? null}
+    />
+  )
 }
