@@ -101,7 +101,8 @@ export type EventoCliente = {
   fecha: string
 }
 
-export type Movimiento = EventoCliente & { clienteNombre: string }
+/** `sinAsignar`: el pago es de un cliente aún sin lead («Sin asignar»). */
+export type Movimiento = EventoCliente & { clienteNombre: string; sinAsignar: boolean }
 
 export type LeadDeCliente = {
   leadKey: string
@@ -403,6 +404,7 @@ function aEvento(f: Fila): Movimiento {
     importe: num(f.importe),
     origen: f.origen as OrigenEvento,
     fecha: iso(f.fecha)!,
+    sinAsignar: f.sin_asignar === true,
   }
 }
 
@@ -498,7 +500,7 @@ export async function resumen(): Promise<Resumen> {
          (SELECT coalesce(sum(b.importe), 0) FROM public.cobros b
            WHERE b.livemode = $1 AND b.estado = 'pagado'
              AND b.fecha >= ${inicioMes(2)} AND b.fecha < ${finMes(2)}) AS cobrado_mes
-         FROM public.clientes WHERE livemode = $1`,
+         FROM public.clientes WHERE livemode = $1 AND asignacion <> 'pendiente'`,
       [lm, mes],
     ),
     consulta<Fila>(
@@ -523,7 +525,7 @@ export async function resumen(): Promise<Resumen> {
       [lm],
     ),
     consulta<Fila>(
-      `SELECT e.*, c.nombre AS cliente_nombre
+      `SELECT e.*, c.nombre AS cliente_nombre, c.asignacion = 'pendiente' AS sin_asignar
          FROM public.cliente_eventos e JOIN public.clientes c ON c.id = e.cliente_id
         WHERE c.livemode = $1 AND e.tipo IN ('alta', 'baja', 'cancelacion', 'reactivacion', 'cobro', 'fallo', 'plan')
         ORDER BY e.fecha DESC, e.id DESC LIMIT 8`,
@@ -569,7 +571,7 @@ export async function resumen(): Promise<Resumen> {
 }
 
 /** Días antes de la baja en los que «Cancela pronto» sale en «Para hacer». */
-export const DIAS_CANCELA_PRONTO = 14
+export const DIAS_CANCELA_PRONTO = 31
 
 export async function paraHacer(): Promise<TareaHoy[]> {
   const lm = livemodeVisible()
@@ -604,7 +606,7 @@ export async function paraHacer(): Promise<TareaHoy[]> {
     ),
     consulta<Fila>(
       `SELECT id, nombre, plan_nombre, telefono, email, alta_at FROM public.clientes
-        WHERE livemode = $1 AND estado <> 'baja'
+        WHERE livemode = $1 AND estado <> 'baja' AND asignacion <> 'pendiente'
           AND (alta_at AT TIME ZONE 'Europe/Madrid')::date = (now() AT TIME ZONE 'Europe/Madrid')::date
         ORDER BY alta_at, id`,
       [lm],
@@ -675,7 +677,7 @@ export async function contadoresMenu(): Promise<ContadoresMenu> {
     `SELECT count(*) FILTER (WHERE estado = 'impago') AS impagos,
             count(*) FILTER (WHERE asignacion = 'pendiente') AS sin_asignar,
             count(*) FILTER (WHERE web_estado = 'despublicar') AS webs,
-            count(*) FILTER (WHERE estado IN ('activo', 'cancela', 'impago')) AS activos,
+            count(*) FILTER (WHERE estado IN ('activo', 'cancela', 'impago') AND asignacion <> 'pendiente') AS activos,
             (SELECT count(*) FROM public.cobros b
               WHERE b.livemode = $1 AND b.estado = 'pagado' AND b.factura_id IS NULL) AS facturas
        FROM public.clientes WHERE livemode = $1`,

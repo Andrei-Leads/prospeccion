@@ -53,4 +53,5 @@ Fase 1: selector, barra de Clientes (y barra inferior del móvil), «Resumen», 
 
 - **MRR** = suma de `cuota` de `activo` + `cancela` + `impago`. **En riesgo** = la de `cancela` + `impago`.
 - **Clientes activos** = `activo` + `cancela` + `impago`.
+- Los clientes «Sin asignar» (`asignacion = 'pendiente'`) no cuentan en MRR, activos ni bienvenida hasta vincularlos; su pago sale en rojo en «Últimos movimientos». «Cancela pronto»: cancelaciones en los próximos 31 días.
 - **MRR a fin de mes** (gráfico de 12 meses): clientes con cuota cuyo `alta_at` ≤ fin de mes y sin `baja_at` antes de fin de mes.

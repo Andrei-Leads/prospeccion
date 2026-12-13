@@ -182,7 +182,10 @@ export function movimiento(m: Movimiento): { d: string; t: string; color: string
   let color = 'var(--f-tinta)'
   switch (m.tipo) {
     case 'cobro':
-      t = `${n} pagó ${imp}`.trim()
+      if (m.sinAsignar) {
+        t = `Pago sin asignar: ${n} ${imp}`.trim()
+        color = 'var(--f-no)'
+      } else t = `${n} pagó ${imp}`.trim()
       break
     case 'alta':
       t = `Nuevo cliente: ${n}`
