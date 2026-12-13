@@ -270,7 +270,7 @@ function Pantalla({
               ) : (
                 <>
                   {!sinResultados && (
-                    <div className="card" style={{ overflowX: 'auto' }}>
+                    <div className="card" style={{ overflowX: 'auto', position: 'relative' }}>
                       <table className="tb" style={{ minWidth: conWeb ? 1140 : 980 }}>
                         <thead>
                           <tr>
@@ -287,7 +287,7 @@ function Pantalla({
                             <th scope="col" style={{ width: '10%' }}>Etapa</th>
                             <th scope="col" style={{ width: '9%' }}>Próximo paso</th>
                             <th scope="col" style={{ width: '2%' }}>
-                              <span style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden' }}>Abrir</span>
+                              <span className="sr-only">Abrir</span>
                             </th>
                           </tr>
                         </thead>

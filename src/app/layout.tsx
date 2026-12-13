@@ -38,7 +38,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           {usuario ? (
             // Rediseño v2 (12/12/2026): barra lateral fija + la pantalla. En el
             // móvil la barra pasa abajo (de ahí el hueco inferior).
-            <div className="app flex min-h-dvh">
+            <div className="app flex min-h-dvh overflow-x-clip">
               <Sidebar usuario={usuario} salir={salir} />
               <div className="min-w-0 flex-1 max-md:pb-[calc(72px+env(safe-area-inset-bottom))]">{children}</div>
             </div>
