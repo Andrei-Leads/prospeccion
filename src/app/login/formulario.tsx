@@ -1,33 +1,35 @@
 'use client'
 
 import { useActionState } from 'react'
+import { Ic } from '@/components/v2/ic'
 import { entrar } from './acciones'
 
-const CAMPO =
-  'h-11 rounded-[8px] border border-f-linea-2 bg-f-alto px-3 text-[15px] text-f-tinta outline-none focus:border-f-enlace'
-
+/** Login (rediseño v2, lienzo «Login»). */
 export function FormularioLogin({ siguiente }: { siguiente: string }) {
   const [estado, accion, enviando] = useActionState(entrar, { error: null })
+  const err = estado.error === 'Email o contraseña incorrectos.' ? 'inp err' : 'inp'
 
   return (
-    <form action={accion} className="flex w-full max-w-[340px] flex-col gap-3">
-      <h1 className="mb-2 text-[20px] font-semibold text-f-tinta">Prospección</h1>
+    <form action={accion} className="card" style={{ width: 360, maxWidth: '100%', padding: 28, display: 'flex', flexDirection: 'column', gap: 14 }}>
+      <h1 className="lbl" style={{ color: 'var(--f-tinta)', letterSpacing: '.14em' }}>
+        Prospección
+      </h1>
       <input type="hidden" name="siguiente" value={siguiente} />
-      <input name="email" type="email" autoComplete="username" placeholder="Email" required className={CAMPO} />
-      <input
-        name="password"
-        type="password"
-        autoComplete="current-password"
-        placeholder="Contraseña"
-        required
-        className={CAMPO}
-      />
-      {estado.error && <p className="text-[14px] text-f-no">{estado.error}</p>}
-      <button
-        type="submit"
-        disabled={enviando}
-        className="h-11 cursor-pointer rounded-[8px] bg-f-si text-[15px] font-semibold text-black disabled:opacity-60"
-      >
+      <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13 }} className="t2">
+        Email
+        <input name="email" type="email" autoComplete="username" className={err} style={{ height: 40, fontSize: 16 }} />
+      </label>
+      <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13 }} className="t2">
+        Contraseña
+        <input name="password" type="password" autoComplete="current-password" className={err} style={{ height: 40, fontSize: 16 }} />
+      </label>
+      {estado.error && (
+        <p className="cn" role="alert" style={{ fontSize: 13, display: 'flex', gap: 6, alignItems: 'center' }}>
+          <Ic n="alert" t="s" />
+          {estado.error}
+        </p>
+      )}
+      <button className="btn p lg" type="submit" disabled={enviando}>
         {enviando ? 'Entrando…' : 'Entrar'}
       </button>
     </form>

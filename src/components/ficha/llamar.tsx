@@ -27,18 +27,8 @@ import {
   type ViaMarcado,
 } from '@/lib/marcar'
 import { guardarClave, leerClave, probarAyudante } from '@/lib/ayudante'
+import { Ic } from '@/components/v2/ic'
 
-const MONO = 'font-f-mono'
-
-/** El número es el botón más grande de la pantalla: claro sobre oscuro, como
- *  en el rediseño de Claude Design (22/10/2026). */
-const NUMERO =
-  'flex flex-1 cursor-pointer flex-col items-start justify-center gap-0.5 rounded-l-[10px] bg-f-tinta px-[18px] ' +
-  'text-f-panel no-underline hover:bg-f-numero-hover disabled:cursor-wait'
-
-const FLECHITA =
-  'flex w-[34px] flex-none cursor-pointer items-center justify-center rounded-r-[10px] border-l border-f-flecha-borde ' +
-  'bg-f-flecha text-[12px] text-f-flecha-tinta hover:bg-f-flecha-hover'
 
 export function BotonLlamar({
   telefonoE164,
@@ -119,86 +109,115 @@ export function BotonLlamar({
   }
 
   // C, D y E acaban marcando en el móvil enlazado; A y B, con el handler de tel:.
+  // Rediseño v2 (12/12/2026, lienzo «PanelLlamada»): tarjeta con el número,
+  // la flecha de la vía y «Copiar» debajo.
   const alMovil = actual.enServidor || via === 'ayudante'
-  const rotulo = alMovil ? '📱 Llamar desde el móvil' : `📞 Llamar · ${actual.etiqueta}`
+  const [copiado, setCopiado] = useState(false)
+  const estiloNumero: React.CSSProperties = {
+    flex: 1, height: 'auto', padding: '12px 16px', flexDirection: 'column', alignItems: 'flex-start', gap: 4,
+    borderRadius: '6px 0 0 6px', background: 'var(--f-alto-2)', textDecoration: 'none',
+  }
   const contenido = (
     <>
-      <span className="text-[12px] font-semibold text-f-rotulo">{marcando ? 'Enviando al móvil…' : rotulo}</span>
-      <span className={`${MONO} text-[28px] leading-[1.1] font-semibold tracking-[.01em]`}>{etiqueta}</span>
+      <span className="mono" style={{ fontSize: 28, fontWeight: 500, letterSpacing: '.01em', color: 'var(--f-tinta)' }}>{etiqueta}</span>
+      <span className="t3" style={{ fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+        <Ic n={alMovil ? 'mobile' : 'phone'} t="s" />
+        {marcando ? 'Enviando al móvil…' : alMovil ? 'Llamar desde el móvil' : `Llamar · ${actual.etiqueta}`}
+      </span>
     </>
   )
 
   return (
-    <div ref={caja} className="relative flex flex-1 items-stretch">
-      {alMovil ? (
-        <button type="button" onClick={llamar} disabled={marcando} className={NUMERO}>
-          {contenido}
+    <div ref={caja} className="card" style={{ padding: 14, background: 'var(--f-llamada)', position: 'relative' }}>
+      <div style={{ display: 'flex' }}>
+        {alMovil ? (
+          <button type="button" onClick={llamar} disabled={marcando} className="btn" style={estiloNumero}>
+            {contenido}
+          </button>
+        ) : (
+          <a href={`tel:${tel}`} onClick={() => onAviso(`Abriendo el marcador con ${tel}`, 'verde')} className="btn" style={estiloNumero}>
+            {contenido}
+          </a>
+        )}
+        <button
+          type="button"
+          className="btn"
+          onClick={abrirMenu}
+          aria-label="Vía de marcado"
+          aria-expanded={abierto}
+          title={`Vía ${actual.letra} · ${actual.etiqueta}`}
+          style={{ height: 'auto', width: 40, padding: 0, borderLeft: 0, borderRadius: '0 6px 6px 0', background: 'var(--f-alto-2)' }}
+        >
+          <Ic n="down" />
         </button>
-      ) : (
-        <a href={`tel:${tel}`} onClick={() => onAviso(`Abriendo el marcador con ${tel}`, 'verde')} className={NUMERO}>
-          {contenido}
-        </a>
-      )}
-
-      <button
-        type="button"
-        onClick={abrirMenu}
-        title={`Vía ${actual.letra} · ${actual.etiqueta}. Pulsa para cambiarla.`}
-        aria-label="Cambiar vía de marcado"
-        aria-expanded={abierto}
-        className={FLECHITA}
-      >
-        {abierto ? '▴' : '▾'}
-      </button>
+      </div>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', marginTop: 8 }}>
+        <button
+          type="button"
+          className="btn g sm"
+          onClick={() => {
+            navigator.clipboard?.writeText(tel).catch(() => {})
+            setCopiado(true)
+            setTimeout(() => setCopiado(false), 1500)
+          }}
+        >
+          <Ic n={copiado ? 'check' : 'copy'} t="s" />
+          {copiado ? 'Copiado' : 'Copiar'}
+        </button>
+      </div>
 
       {abierto && (
-        <div className="absolute top-full left-0 z-20 mt-2 flex w-[320px] flex-col rounded-[10px] border border-f-linea-2 bg-f-alto-2 p-1.5 shadow-[0_16px_40px_var(--sombra)]">
-          <span className="px-2.5 pt-1.5 pb-1 text-[12px] text-f-tenue">Vía de marcado</span>
-          {vias.map((v) => (
+        <div className="float" role="menu" aria-label="Vía de marcado" style={{ position: 'absolute', top: 96, right: 14, width: 360, maxWidth: 'calc(100% - 28px)', padding: 6, zIndex: 6 }}>
+          <div className="lbl" style={{ padding: '6px 10px' }}>Vía de marcado</div>
+          {[...vias].sort((a, b) => a.letra.localeCompare(b.letra)).map((v) => (
             <button
               key={v.clave}
               type="button"
+              className="vi"
+              role="menuitemradio"
+              aria-checked={v.clave === via}
               onClick={() => elegir(v.clave)}
-              className="flex cursor-pointer items-start gap-2.5 rounded-[7px] px-2.5 py-2 text-left hover:bg-f-alto-3"
+              style={v.clave === via ? { background: 'var(--f-alto-2)' } : undefined}
             >
-              <span className="w-3.5 flex-none text-[13px] text-f-si">{v.clave === via ? '✓' : ''}</span>
-              <span className="flex min-w-0 flex-col gap-0.5">
-                <span className="text-[13px] text-f-tinta">
-                  {v.letra} · {v.etiqueta}
+              <span className="mono tn">{v.letra}</span>
+              <span className="cs">{v.clave === via ? <Ic n="check" t="s" /> : null}</span>
+              <span>
+                {v.etiqueta}
+                <span className="mono tn" style={{ display: 'block', fontSize: 11 }}>
+                  {v.clave === 'enlace' ? `tel:${telefonoE164.replace(/^34/, '')} · ${v.detalle}` : v.detalle}
                 </span>
-                <span className={`${MONO} text-[11px] text-f-tenue`}>{v.detalle}</span>
               </span>
             </button>
           ))}
           {enNube && (
-            <form
-              onSubmit={(e) => {
-                e.preventDefault()
-                void guardarYProbar()
-              }}
-              className="mt-1 flex flex-col gap-1.5 border-t border-f-linea-2 px-2.5 pt-2.5 pb-1.5"
-            >
-              <label htmlFor="clave-ayudante" className="text-[12px] text-f-tenue">
-                Clave del ayudante (la que mostró <span className={MONO}>instalar.sh</span>)
-              </label>
-              <div className="flex gap-1.5">
-                <input
-                  id="clave-ayudante"
-                  type="password"
-                  autoComplete="off"
-                  value={clave}
-                  onChange={(e) => setClave(e.target.value)}
-                  className={`${MONO} min-w-0 flex-1 rounded-[7px] border border-f-linea-2 bg-f-panel px-2 py-1 text-[12px] text-f-tinta`}
-                />
-                <button
-                  type="submit"
-                  disabled={probando}
-                  className="flex-none cursor-pointer rounded-[7px] border border-f-linea-2 bg-f-alto-3 px-2.5 text-[12px] font-semibold text-f-tinta disabled:cursor-wait"
-                >
-                  {probando ? 'Probando…' : 'Guardar y probar'}
-                </button>
-              </div>
-            </form>
+            <>
+              <div className="sep" style={{ margin: '6px 0' }} />
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  void guardarYProbar()
+                }}
+                style={{ padding: '6px 10px 8px', display: 'flex', flexDirection: 'column', gap: 6 }}
+              >
+                <label className="tn" style={{ fontSize: 12 }} htmlFor="clave-ayudante">
+                  Clave del ayudante (la que mostró instalar.sh)
+                </label>
+                <div style={{ display: 'flex', gap: 6 }}>
+                  <input
+                    id="clave-ayudante"
+                    type="password"
+                    autoComplete="off"
+                    className="inp mono"
+                    value={clave}
+                    onChange={(e) => setClave(e.target.value)}
+                    style={{ height: 32 }}
+                  />
+                  <button type="submit" className="btn sm" disabled={probando} style={{ height: 32, whiteSpace: 'nowrap' }}>
+                    {probando ? 'Probando…' : 'Guardar y probar'}
+                  </button>
+                </div>
+              </form>
+            </>
           )}
         </div>
       )}

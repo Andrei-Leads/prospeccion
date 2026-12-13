@@ -121,13 +121,13 @@ const SELECT_FILA = `
  */
 export async function listarTablero(): Promise<{ movidos: number; tickets: FilaTablero[] }> {
   const movidos = await pasarALlamar()
-  const filas = await consulta<FilaCruda>(`${SELECT_FILA} WHERE t.abierto ORDER BY t.actualizado_at, t.id`)
+  const filas = await consulta<FilaCruda>(`${SELECT_FILA} WHERE t.abierto AND t.pipeline = 'con_web' ORDER BY t.actualizado_at, t.id`)
   return { movidos, tickets: filas.map(aFila) }
 }
 
 /** Tickets cerrados (cliente, descartado, no interesado), el más reciente primero. */
 export async function listarCerrados(): Promise<FilaTablero[]> {
-  const filas = await consulta<FilaCruda>(`${SELECT_FILA} WHERE NOT t.abierto ORDER BY t.cerrado_at DESC, t.id DESC`)
+  const filas = await consulta<FilaCruda>(`${SELECT_FILA} WHERE NOT t.abierto AND t.pipeline = 'con_web' ORDER BY t.cerrado_at DESC, t.id DESC`)
   return filas.map(aFila)
 }
 
@@ -176,7 +176,7 @@ export async function obtenerTicket(id: number): Promise<DetalleTicket | null> {
 
 /** Ticket abierto de un lead, o null (para la ficha del lead). */
 export async function ticketAbiertoDeLead(leadKey: string): Promise<Ticket | null> {
-  const [f] = await consulta<FilaCruda>('SELECT * FROM tickets WHERE lead_key = $1 AND abierto', [leadKey])
+  const [f] = await consulta<FilaCruda>("SELECT * FROM tickets WHERE lead_key = $1 AND abierto AND pipeline = 'con_web'", [leadKey])
   return f ? aTicket(f) : null
 }
 
@@ -193,7 +193,7 @@ export async function situacionTicketDeLead(
   const [f] = await consulta<FilaCruda>(
     `SELECT l.sin_web, l.website, l.no_llamar,
             (SELECT to_jsonb(t) FROM tickets t
-              WHERE t.lead_key = l.lead_key ORDER BY t.abierto DESC, t.id DESC LIMIT 1) AS ticket
+              WHERE t.lead_key = l.lead_key AND t.pipeline = 'con_web' ORDER BY t.abierto DESC, t.id DESC LIMIT 1) AS ticket
        FROM leads l WHERE l.lead_key = $1`,
     [leadKey],
   )

@@ -35,7 +35,8 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { AnimatePresence, MotionConfig, motion, useMotionValue } from 'motion/react'
 import { toast } from 'sonner'
-import { ArrowRightLeftIcon, CheckIcon, PhoneIcon } from 'lucide-react'
+import { CheckIcon } from 'lucide-react'
+import { Ic } from '@/components/v2/ic'
 import {
   CIERRES_TABLERO,
   COLUMNAS,
@@ -73,11 +74,26 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { Textarea } from '@/components/ui/textarea'
-import { CabeceraTickets } from './cabecera'
 import { avisarError, CONFIRMAR, diaConSemana, diasDesde, dominio, postApi } from './comun'
 import { cn } from '@/lib/utils'
 
-const MONO = 'font-mono'
+
+const ESTILOS = `
+.col{flex:none;width:264px;display:flex;flex-direction:column;gap:8px;padding:8px;border-radius:8px;background:var(--f-barra);border:1px solid transparent;scroll-snap-align:start}
+.col.tg{border:1px dashed var(--f-linea-2)}.col.hv{border:1px dashed var(--f-tinta-3);background:var(--f-alto)}
+.tc{position:relative;display:flex;flex-direction:column;gap:6px;padding:10px 10px 8px 12px;border-radius:8px;background:var(--f-tarjeta);border:1px solid var(--f-linea);cursor:grab;transition:border-color .15s;text-decoration:none!important;color:inherit;user-select:none;-webkit-touch-callout:none}
+.tc:hover{border-color:var(--f-linea-2)}.tc.stuck{box-shadow:inset 3px 0 0 var(--f-no)}.tc.nu{border-color:var(--naranja)}
+.tc.ph{border:1px dashed var(--f-linea-2);background:transparent}.tc.ph>*{visibility:hidden}
+.dz{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;height:56px;border-radius:8px;border:1px dashed var(--f-linea-2);font-weight:500;transition:background-color .15s}
+.dz.hv{background:var(--f-alto)}
+@media (max-width:640px){.col{width:calc(100vw - 40px);max-width:320px}}
+`
+
+/** Estancado: lleva demasiado en la columna (3 días con el email sin enviar; 7 en el resto). */
+function estancado(f: FilaVista, ahora: string): boolean {
+  const dias = (Date.parse(ahora) - Date.parse(f.ultimoEvento?.fecha ?? f.actualizadoAt)) / 86_400_000
+  return dias >= (f.etapa === 'web_analizada' ? 3 : 7)
+}
 
 // ───────────────────────── Movimientos pendientes ─────────────────────────
 
@@ -177,6 +193,8 @@ export function Tablero({ tickets, movidos, ahora }: { tickets: FilaTablero[]; m
   const [arrastre, setArrastre] = useState<Arrastre | null>(null)
   const [destino, setDestino] = useState<Etapa | null>(null)
   const [cierre, setCierre] = useState<{ fila: FilaVista; a: CierreTablero } | null>(null)
+  const [busca, setBusca] = useState('')
+  const [soloEstancados, setSoloEstancados] = useState(false)
 
   const x = useMotionValue(0)
   const y = useMotionValue(0)
@@ -191,7 +209,12 @@ export function Tablero({ tickets, movidos, ahora }: { tickets: FilaTablero[]; m
 
   const filas = aplicarPendientes(tickets, pendientes)
   const porEtapa = new Map<EtapaAbierta, FilaVista[]>(COLUMNAS.map((c) => [c.etapa, []]))
-  for (const t of filas) porEtapa.get(t.etapa as EtapaAbierta)?.push(t)
+  const q = busca.trim().toLocaleLowerCase('es')
+  for (const t of filas) {
+    if (q && !(t.lead.title ?? t.leadKey).toLocaleLowerCase('es').includes(q)) continue
+    if (soloEstancados && !estancado(t, ahora)) continue
+    porEtapa.get(t.etapa as EtapaAbierta)?.push(t)
+  }
   const sinVer = filas.filter((t) => t.etapa === 'llamar' && !t.avisoVisto)
 
   async function entendido() {
@@ -387,64 +410,77 @@ export function Tablero({ tickets, movidos, ahora }: { tickets: FilaTablero[]; m
 
   return (
     <MotionConfig reducedMotion="user">
-      <main className="min-h-dvh bg-lienzo pb-[env(safe-area-inset-bottom)] text-tinta">
-        <CabeceraTickets volver={{ href: '/con-web', texto: 'Con web' }} activa="tablero">
-          <span className={`${MONO} hidden text-[12px] text-tenue-2 sm:inline`}>
-            {filas.length} {filas.length === 1 ? 'abierto' : 'abiertos'}
-          </span>
-        </CabeceraTickets>
+      <main style={{ minWidth: 0, position: 'relative', display: 'flex', flexDirection: 'column', minHeight: '100dvh', overflow: 'hidden' }}>
+        <style>{ESTILOS}</style>
+        <div style={{ padding: '20px 24px 12px', display: 'flex', flexDirection: 'column', gap: 12, borderBottom: '1px solid var(--f-linea)' }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '12px 16px' }}>
+            <h1 style={{ fontSize: 22, fontWeight: 600 }}>Tickets · Con web</h1>
+            <span className="mono tn" style={{ fontSize: 13 }}>
+              {filas.length} abiertos
+            </span>
+            <div className="seg" role="tablist">
+              <button type="button" className="on" role="tab" aria-selected="true">
+                Tablero
+              </button>
+              <Link href="/tickets/cerrados" role="tab" className="btn g sm" style={{ height: 26, border: 0 }}>
+                Cerrados
+              </Link>
+            </div>
+            <label style={{ position: 'relative', width: 240, marginLeft: 'auto' }}>
+              <span className="tn" style={{ position: 'absolute', left: 10, top: 9 }}>
+                <Ic n="search" t="s" />
+              </span>
+              <input
+                className="inp"
+                placeholder="Buscar negocio…"
+                aria-label="Buscar negocio"
+                value={busca}
+                onChange={(e) => setBusca(e.target.value)}
+                style={{ paddingLeft: 32 }}
+              />
+            </label>
+            <div style={{ display: 'flex', gap: 4 }}>
+              <button
+                type="button"
+                className={soloEstancados ? 'pill on' : 'pill'}
+                aria-pressed={soloEstancados}
+                onClick={() => setSoloEstancados((v) => !v)}
+              >
+                <span style={{ width: 3, height: 12, background: 'var(--f-no)', borderRadius: 1 }} />
+                Estancados
+              </button>
+            </div>
+          </div>
 
-        <div className="mx-auto max-w-[1800px]">
           {sinVer.length > 0 && (
-            <section
+            <div
               role="status"
-              aria-label="Tickets que pasaron a Llamar"
-              className="mx-3 mt-3 rounded-[8px] border border-naranja-halo bg-naranja-fondo px-4 py-3 sm:mx-5"
+              style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px 14px', padding: '10px 14px', borderRadius: 8, border: '1px solid var(--naranja)', background: 'var(--f-ojo-fondo)' }}
             >
-              <div className="flex flex-wrap items-start gap-x-4 gap-y-2.5">
-                <PhoneIcon aria-hidden className="mt-0.5 size-4 flex-none text-naranja" />
-                <div className="flex min-w-0 flex-1 flex-col gap-1">
-                  <p className="m-0 text-[14.5px] font-semibold text-naranja-tinta">
-                    {sinVer.length === 1
-                      ? '1 ticket pasó a «Llamar»'
-                      : `${sinVer.length} tickets pasaron a «Llamar»`}
-                    {movidos > 0 && <span className="font-normal text-naranja-sub"> · {movidos} ahora mismo</span>}
-                  </p>
-                  <p className="m-0 text-[13px] text-pretty text-naranja-sub">
-                    El email lleva {DIAS_LABORABLES_ESPERA} días laborables sin respuesta. Toca llamar:{' '}
-                    {sinVer.map((t, i) => (
-                      <span key={t.id}>
-                        {i > 0 && ', '}
-                        <Link href={`/tickets/${t.id}`} className="font-medium text-naranja-tinta underline-offset-2 hover:underline">
-                          {t.lead.title ?? t.leadKey}
-                        </Link>
-                      </span>
-                    ))}
-                    .
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={entendido}
-                  disabled={cerrandoAviso}
-                  className="h-9 flex-none cursor-pointer rounded-[6px] border border-naranja-halo bg-black/25 px-3 text-[13px] font-medium text-naranja-tinta transition-[background-color,transform] hover:bg-black/40 active:scale-[.97] disabled:opacity-60"
-                >
-                  {cerrandoAviso ? 'Guardando…' : 'Entendido'}
-                </button>
-              </div>
-            </section>
+              <Ic n="phone" className="cna" />
+              <b style={{ fontWeight: 600 }} className="cna">
+                {sinVer.length === 1 ? '1 ticket pasó a «Llamar»' : `${sinVer.length} tickets pasaron a «Llamar»`}
+                {movidos > 0 && ` · ${movidos} ahora mismo`}
+              </b>
+              <span className="t2" style={{ fontSize: 13 }}>
+                El email lleva {DIAS_LABORABLES_ESPERA} días laborables sin respuesta. Toca llamar:{' '}
+                {sinVer.map((t, i) => (
+                  <span key={t.id}>
+                    {i > 0 && ', '}
+                    <Link href={`/negocio/${encodeURIComponent(t.leadKey)}`}>{t.lead.title ?? t.leadKey}</Link>
+                  </span>
+                ))}
+              </span>
+              <button type="button" className="btn sm" style={{ marginLeft: 'auto' }} onClick={entendido} disabled={cerrandoAviso}>
+                {cerrandoAviso ? 'Guardando…' : 'Entendido'}
+              </button>
+            </div>
           )}
 
-          {/* Salto a cada columna, con su recuento. En escritorio también ayuda:
-              las 8 columnas no caben a la vez. Arrastrando, cada pastilla acepta
-              la tarjeta (en el móvil, sin tener que desplazarse). */}
-          <nav
-            aria-label="Etapas"
-            className="flex gap-1.5 overflow-x-auto px-3 pt-3 pb-2 [scrollbar-width:none] sm:px-5 [&::-webkit-scrollbar]:hidden"
-          >
+          {/* Salto a cada columna, con su recuento. Arrastrando, cada pastilla acepta la tarjeta. */}
+          <nav aria-label="Etapas" style={{ display: 'flex', gap: 6, overflowX: 'auto', scrollbarWidth: 'none' }}>
             {COLUMNAS.map((c) => {
               const n = porEtapa.get(c.etapa)!.length
-              const avisos = c.etapa === 'llamar' ? sinVer.length : 0
               const encima = arrastre !== null && destino === c.etapa && origen !== c.etapa
               return (
                 <button
@@ -452,30 +488,21 @@ export function Tablero({ tickets, movidos, ahora }: { tickets: FilaTablero[]; m
                   type="button"
                   onClick={() => irAColumna(c.etapa)}
                   data-soltar={c.etapa}
-                  className={cn(
-                    'flex h-8 flex-none cursor-pointer items-center gap-1.5 rounded-full border px-3 text-[12.5px] whitespace-nowrap transition-[color,border-color,background-color,transform] duration-150',
-                    n > 0 ? 'border-borde-fuerte text-tinta-2 hover:border-tenue-2' : 'border-borde-suave text-apagado hover:text-tenue',
-                    arrastre && origen !== c.etapa && 'border-dashed',
-                    encima && 'scale-[1.04] border-solid border-enlace bg-azul-fondo text-tinta',
-                  )}
+                  className={encima ? 'pill on' : 'pill'}
+                  style={{ height: 26, flex: 'none', borderStyle: arrastre && origen !== c.etapa && !encima ? 'dashed' : undefined }}
                 >
-                  {c.etiqueta}
-                  <span className={`${MONO} text-[11.5px] ${n > 0 ? 'text-tenue' : 'text-fantasma'}`}>{n}</span>
-                  {avisos > 0 && <Insignia n={avisos} />}
+                  {c.etiqueta} <span className="mono tn">{n}</span>
                 </button>
               )
             })}
           </nav>
+        </div>
 
           <motion.div
             ref={scrollRef}
             layoutScroll
-            className={cn(
-              'flex scroll-px-3 gap-3 overflow-x-auto px-3 pt-1 pb-8 sm:scroll-px-5 sm:px-5',
-              // Arrastrando, sin imán: si no, el desplazamiento automático se queda pegado.
-              arrastre ? 'snap-none' : 'snap-x snap-mandatory',
-              arrastre && 'pb-28',
-            )}
+            // Arrastrando, sin imán: si no, el desplazamiento automático se queda pegado.
+            style={{ flex: 1, display: 'flex', gap: 10, padding: arrastre ? '14px 24px 112px' : '14px 24px 24px', overflowX: 'auto', alignItems: 'flex-start', scrollSnapType: arrastre ? 'none' : 'x mandatory', scrollPaddingInline: 24 }}
           >
             {COLUMNAS.map((c) => (
               <Columna
@@ -495,14 +522,11 @@ export function Tablero({ tickets, movidos, ahora }: { tickets: FilaTablero[]; m
           </motion.div>
 
           {filas.length === 0 && (
-            <p className="mx-auto -mt-4 max-w-md px-5 pb-10 text-center text-[13.5px] text-pretty text-tenue-2">
+            <p className="t3" style={{ margin: '0 auto', maxWidth: 440, padding: '0 20px 40px', textAlign: 'center', fontSize: 13.5 }}>
               Ningún ticket abierto. Se crean con «Nuevo ticket» en la ficha de un lead con web.{' '}
-              <Link href="/con-web" className="text-enlace underline-offset-2 hover:underline">
-                Ir a la lista con web
-              </Link>
+              <Link href="/con-web">Ir a la lista con web</Link>
             </p>
           )}
-        </div>
 
         {/* La tarjeta que se arrastra: sigue al puntero por encima de todo. */}
         <AnimatePresence>
@@ -517,7 +541,7 @@ export function Tablero({ tickets, movidos, ahora }: { tickets: FilaTablero[]; m
               exit={{ opacity: 0, scale: 0.98, transition: { duration: 0.12 } }}
               transition={{ type: 'spring', duration: 0.25, bounce: 0.2 }}
             >
-              <div className="flex flex-col gap-1.5 rounded-[6px] border border-borde-fuerte bg-panel-2 px-3 pt-2.5 pb-2.5 shadow-[0_18px_40px_var(--sombra),0_2px_6px_var(--sombra)]">
+              <div className="tc" style={{ boxShadow: 'var(--sombra)' }}>
                 <CuerpoTarjeta f={arrastre.fila} ahora={ahora} />
               </div>
             </motion.div>
@@ -528,15 +552,17 @@ export function Tablero({ tickets, movidos, ahora }: { tickets: FilaTablero[]; m
         <AnimatePresence>
           {arrastre && (
             <motion.div
-              className="fixed inset-x-0 bottom-0 z-50 flex justify-center px-3 pb-[max(12px,env(safe-area-inset-bottom))]"
+              className="fixed inset-x-0 bottom-0 z-50 flex justify-center px-6 pb-[max(16px,env(safe-area-inset-bottom))]"
               initial={{ y: 24, opacity: 0 }}
               animate={{ y: 0, opacity: 1 }}
               exit={{ y: 24, opacity: 0, transition: { duration: 0.12 } }}
               transition={{ type: 'spring', duration: 0.3, bounce: 0 }}
             >
-              <div className="flex w-full max-w-[560px] flex-col gap-1.5 rounded-[10px] border border-borde-fuerte bg-barra/95 p-2 shadow-[0_-8px_30px_var(--sombra)] backdrop-blur">
-                <p className="m-0 px-1 text-[11.5px] text-apagado">Suelta aquí para cerrar el ticket (pide confirmación)</p>
-                <div className="grid grid-cols-3 gap-2">
+              <div className="float" style={{ width: '100%', maxWidth: 720, padding: 12, borderRadius: 10, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <div className="tn" style={{ fontSize: 12 }}>
+                  Suelta aquí para cerrar el ticket (pide confirmación) · <span className="kbd">Esc</span> cancela
+                </div>
+                <div style={{ display: 'flex', gap: 8 }}>
                   {CIERRES_TABLERO.map((a) => {
                     const encima = destino === a
                     const peligro = CONFIRMAR[a]?.peligro
@@ -544,12 +570,8 @@ export function Tablero({ tickets, movidos, ahora }: { tickets: FilaTablero[]; m
                       <div
                         key={a}
                         data-soltar={a}
-                        className={cn(
-                          'flex h-12 items-center justify-center rounded-[7px] border border-dashed px-2 text-center text-[13px] leading-tight font-medium transition-[background-color,border-color,color,transform] duration-150',
-                          peligro ? 'border-peligro-borde text-rojo-tinta' : 'border-borde-fuerte text-tinta-2',
-                          encima && 'scale-[1.03] border-solid',
-                          encima && (peligro ? 'bg-rojo-fondo' : 'bg-panel-2'),
-                        )}
+                        className={cn('dz', encima && 'hv', a === 'cliente' ? 'cs' : peligro ? 'cn' : 't2')}
+                        style={{ borderColor: a === 'cliente' ? 'var(--f-si-linea)' : peligro ? 'var(--f-no-linea)' : undefined, borderStyle: encima ? 'solid' : undefined }}
                       >
                         {a === 'descartado' ? 'Descartar' : INFO_ETAPA[a].etiqueta}
                       </div>
@@ -571,7 +593,8 @@ function Insignia({ n }: { n: number }) {
   return (
     <span
       aria-label={`${n} sin ver`}
-      className={`${MONO} inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-naranja px-1 text-[11px] font-semibold text-sobre-color`}
+      className="chip na solid"
+      style={{ height: 18 }}
     >
       {n}
     </span>
@@ -610,27 +633,24 @@ function Columna({
       id={`col-${etapa}`}
       aria-labelledby={`tit-${etapa}`}
       data-soltar={etapa}
-      className={cn(
-        'flex w-[calc(100vw-2.5rem)] max-w-[320px] flex-none snap-start flex-col rounded-[8px] border bg-card transition-[border-color,background-color,box-shadow] duration-150 sm:w-[264px]',
-        encima
-          ? 'border-enlace bg-azul-fondo/40 shadow-[inset_0_0_0_1px_var(--color-enlace)]'
-          : aceptaSoltar
-            ? 'border-dashed border-borde-fuerte'
-            : 'border-borde-suave',
-      )}
+      className={encima ? 'col hv' : aceptaSoltar ? 'col tg' : 'col'}
     >
-      <header className="flex flex-col gap-1 border-b border-borde-suave px-3 pt-2.5 pb-2.5">
-        <div className="flex items-center gap-2">
-          <h2 id={`tit-${etapa}`} className="m-0 text-[14px] font-semibold tracking-[-.005em]">
+      <header style={{ padding: '2px 4px 4px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <h2 id={`tit-${etapa}`} style={{ fontSize: 13, fontWeight: 600 }}>
             {info.etiqueta}
           </h2>
-          <span className={`${MONO} text-[12px] text-tenue-2`}>{filas.length}</span>
+          <span className="mono tn" style={{ fontSize: 12 }}>
+            {filas.length}
+          </span>
           {avisos > 0 && <Insignia n={avisos} />}
         </div>
-        <p className="m-0 text-[12px] leading-snug text-pretty text-apagado">{info.ayuda}</p>
+        <p className="tn" style={{ fontSize: 12, lineHeight: 1.35, marginTop: 2 }}>
+          {info.ayuda}
+        </p>
       </header>
 
-      <ol className="m-0 flex list-none flex-col gap-2 p-2">
+      <ol style={{ margin: 0, padding: 0, listStyle: 'none', display: 'flex', flexDirection: 'column', gap: 8 }}>
         <AnimatePresence initial={false} mode="popLayout">
           {filas.map((f) => (
             <motion.li
@@ -653,8 +673,8 @@ function Columna({
           ))}
         </AnimatePresence>
         {filas.length === 0 && (
-          <li className={cn('px-1.5 py-3 text-[12.5px]', encima ? 'text-enlace' : 'text-fantasma')}>
-            {encima ? 'Suelta aquí' : 'Vacía'}
+          <li className="tn" style={{ padding: '18px 0', textAlign: 'center', fontSize: 12, border: '1px dashed var(--f-linea)', borderRadius: 6 }}>
+            {aceptaSoltar ? 'Suelta aquí' : 'Vacía'}
           </li>
         )}
       </ol>
@@ -674,9 +694,9 @@ function estadoTarea(f: FilaTablero): { texto: string; tono: 'error' | 'trabajo'
 }
 
 const TONO_TAREA = {
-  error: 'border-peligro-borde bg-rojo-fondo text-rojo-tinta',
-  trabajo: 'border-azul-borde bg-azul-fondo text-enlace',
-  espera: 'border-borde-suave text-tenue-2',
+  error: 'chip no',
+  trabajo: 'chip en',
+  espera: 'chip',
 } as const
 
 function Tarjeta({
@@ -711,12 +731,8 @@ function Tarjeta({
         draggable={false}
         onDragStart={(e) => e.preventDefault()}
         aria-busy={f.guardando || undefined}
-        className={cn(
-          'group flex cursor-grab flex-col gap-1.5 rounded-[6px] border bg-panel px-3 pt-2.5 pb-2.5 no-underline transition-[border-color,background-color,opacity,transform] duration-150 select-none [-webkit-touch-callout:none] hover:bg-panel-2 active:scale-[.985]',
-          nuevoAviso ? 'border-naranja-halo' : 'border-borde-fila hover:border-borde-fuerte',
-          cogida && 'border-dashed border-borde-fuerte opacity-35',
-          f.guardando && 'opacity-60',
-        )}
+        className={cn('tc plain', estancado(f, ahora) && 'stuck', nuevoAviso && 'nu', cogida && 'ph')}
+        style={{ opacity: f.guardando ? 0.6 : undefined }}
       >
         <CuerpoTarjeta f={f} ahora={ahora} />
       </Link>
@@ -736,47 +752,40 @@ function CuerpoTarjeta({ f, ahora }: { f: FilaVista; ahora: string }) {
 
   return (
     <>
-      <div className="flex items-start gap-2 pr-7">
-        <span className="line-clamp-2 min-w-0 flex-1 text-[14px] leading-snug font-semibold text-tinta">
+      <div style={{ display: 'flex', gap: 6, alignItems: 'flex-start', paddingRight: 24 }}>
+        <span className="clamp2" style={{ flex: 1, color: 'var(--f-tinta)', fontWeight: 600, fontSize: 13, lineHeight: 1.3 }}>
           {f.lead.title ?? f.leadKey}
         </span>
-        {nuevoAviso && (
-          <span className="mt-px flex-none rounded-[3px] bg-naranja px-1.5 py-px text-[10.5px] font-semibold text-sobre-color">
-            Nuevo
-          </span>
-        )}
       </div>
-
-      <span className="truncate text-[12.5px] text-tenue-2">
+      <div className="mono tn ell" style={{ fontSize: 11 }}>
         {[f.lead.ciudad, f.lead.nicho].filter(Boolean).join(' · ') || '—'}
-      </span>
-      {web && <span className={`${MONO} truncate text-[12px] text-enlace`}>{web}</span>}
-
-      {tarea && (
-        <span
-          className={cn(
-            'self-start truncate rounded-[3px] border px-1.5 py-px text-[11.5px]',
-            TONO_TAREA[tarea.tono],
-          )}
-        >
-          {tarea.texto}
-        </span>
+      </div>
+      {web && (
+        <div className="mono ce ell" style={{ fontSize: 11 }}>
+          {web}
+        </div>
       )}
-      {llamarEl && <span className="text-[12px] text-tenue-2">Si no contesta, a «Llamar» el {llamarEl}</span>}
-
-      <span className={`${MONO} mt-0.5 flex items-center gap-1.5 text-[11.5px] text-apagado`}>
-        <span title="Tiempo en esta columna" className="text-tenue-2">
+      {(tarea || nuevoAviso) && (
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+          {tarea && <span className={TONO_TAREA[tarea.tono]}>{tarea.texto}</span>}
+          {nuevoAviso && <span className="chip na solid">Nuevo</span>}
+        </div>
+      )}
+      {llamarEl && (
+        <div className="t3" style={{ fontSize: 12 }}>
+          Si no contesta, a «Llamar» el {llamarEl}
+        </div>
+      )}
+      <div className="mono tn" style={{ fontSize: 11, display: 'flex', justifyContent: 'space-between', gap: 8, borderTop: '1px solid var(--f-linea)', paddingTop: 6 }}>
+        <span title="Tiempo en esta columna" style={{ color: estancado(f, ahora) ? 'var(--f-no)' : 'var(--f-tenue)' }}>
           {f.guardando ? 'Guardando…' : diasDesde(desde, ahora)}
         </span>
         {f.ultimoEvento && !f.guardando && (
-          <>
-            <span aria-hidden className="text-fantasma">·</span>
-            <span className="truncate" title={f.ultimoEvento.actor}>
-              {etiquetaActor(f.ultimoEvento.actor)}
-            </span>
-          </>
+          <span className="ell" title={f.ultimoEvento.actor}>
+            {etiquetaActor(f.ultimoEvento.actor)}
+          </span>
         )}
-      </span>
+      </div>
     </>
   )
 }
@@ -791,9 +800,10 @@ function MenuMover({ f, elegir }: { f: FilaVista; elegir: Elegir }) {
         aria-label={`Mover «${nombre}»`}
         title="Mover a…"
         disabled={f.guardando}
-        className="absolute top-1.5 right-1.5 flex size-8 cursor-pointer items-center justify-center rounded-[5px] text-apagado transition-[color,background-color] hover:bg-panel hover:text-tinta focus-visible:text-tinta focus-visible:outline-2 focus-visible:outline-enlace data-popup-open:bg-panel data-popup-open:text-tinta"
+        className="btn g ico sm"
+        style={{ position: 'absolute', top: 7, right: 6, width: 24, height: 24 }}
       >
-        <ArrowRightLeftIcon aria-hidden className="size-3.5" />
+        <Ic n="more" t="s" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-52">
         <DropdownMenuGroup>

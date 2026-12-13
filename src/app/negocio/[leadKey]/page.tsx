@@ -14,6 +14,8 @@ import { getMetricas } from '@/lib/metricas-web-disco'
 import { hayUsuario } from '@/lib/supabase/servidor'
 // Su ticket del kanban (solo leads con web): para el botón «Nuevo ticket».
 import { situacionTicketDeLead } from '@/lib/tickets-db'
+// Ficha v2 (12/12/2026): ticket de cualquier embudo, brief y línea de tiempo.
+import { briefDeLead, lineaDeTiempo, ticketDeLead } from '@/lib/ficha-v2'
 
 export const dynamic = 'force-dynamic'
 
@@ -37,6 +39,9 @@ export default async function PaginaNegocio({
     getInvestigacion(clave),
     getWebMejorable(clave),
     getMetricas(clave),
+    ticketDeLead(clave),
+    briefDeLead(clave),
+    lineaDeTiempo(clave),
   ])
   // Si el lead no existe, el resto no se espera (y sus fallos no importan).
   deLaCola.catch(() => {})
@@ -59,7 +64,7 @@ export default async function PaginaNegocio({
   // `?nicho=` acota la cola al oficio que se está trabajando hoy y `?orden=`
   // la reordena igual que la lista, para que «el siguiente» sea siempre la
   // fila de debajo de la que acabas de pinchar.
-  const [[historico, puesto, investigacion, webMejorable, metricas], ticket] = await Promise.all([
+  const [[historico, puesto, investigacion, webMejorable, metricas, ticketLead, brief, tiempo], ticket] = await Promise.all([
     deLaCola,
     ticketDelLead,
   ])
@@ -78,6 +83,10 @@ export default async function PaginaNegocio({
       webMejorable={webMejorable}
       metricas={metricas}
       ticket={ticket}
+      ticketLead={ticketLead}
+      brief={brief}
+      eventos={tiempo.eventos}
+      quedaste={tiempo.quedaste}
       puesto={puesto}
       estadoInicial={estadoHorario(negocio.horario)}
       relojInicial={ahoraEnMadrid()}

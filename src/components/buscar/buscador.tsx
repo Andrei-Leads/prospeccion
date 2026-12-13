@@ -32,11 +32,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 import { PrefetchKind } from 'next/dist/client/components/router-reducer/router-reducer-types'
-import { PhoneIcon, XIcon } from 'lucide-react'
+import { Ic } from '@/components/v2/ic'
 import { buscarTelefono, claveExacta, urlFicha, type FilaTelefono } from '@/lib/telefono'
 
 /** No se revalida el índice más de una vez cada tanto (ms). */
 const FRESCO_MS = 30_000
+
+/** «nuevo» → «Nuevo»; «videollamada_agendada» → «Videollamada agendada». */
+const etiquetaEtapa = (e: string) => (e ? e.charAt(0).toUpperCase() + e.slice(1).replaceAll('_', ' ') : '')
 
 export function Buscador() {
   const router = useRouter()
@@ -145,7 +148,12 @@ export function Buscador() {
       abrir()
     }
     window.addEventListener('keydown', tecla)
-    return () => window.removeEventListener('keydown', tecla)
+    // El botón «Buscar teléfono» de la barra lateral.
+    window.addEventListener('abrir-buscador', abrir)
+    return () => {
+      window.removeEventListener('keydown', tecla)
+      window.removeEventListener('abrir-buscador', abrir)
+    }
   }, [abierto, abrir, cerrar])
 
   // ------------------------------------------------------------ Buscar
@@ -203,94 +211,116 @@ export function Buscador() {
   else if (exacto && filas.length > 1) aviso = `Este número lo tienen ${filas.length} leads:`
   else if (!exacto && local.total > filas.length) aviso = `${local.total} coincidencias; sigue tecleando.`
 
+  // Resalta los dígitos tecleados dentro del teléfono (formato «612 34 56 78»).
+  const tecleado = texto.replace(/\D/g, '')
+  const resaltar = (tel: string) => {
+    const nacional = tel.startsWith('34') && tel.length === 11 ? tel.slice(2) : tel
+    const visible = nacional.length === 9 ? `${nacional.slice(0, 3)} ${nacional.slice(3, 5)} ${nacional.slice(5, 7)} ${nacional.slice(7)}` : `+${tel}`
+    const i = tecleado ? nacional.indexOf(tecleado) : -1
+    if (i < 0 || nacional.length !== 9) return <>{visible}</>
+    // Posiciones en el texto con espacios.
+    const mapa: number[] = []
+    for (let k = 0; k < visible.length; k++) if (visible[k] !== ' ') mapa.push(k)
+    const a = mapa[i]
+    const b = mapa[i + tecleado.length - 1] + 1
+    return (
+      <>
+        {visible.slice(0, a)}
+        <mark style={{ background: 'var(--f-ojo-fondo)', color: 'var(--f-ojo)' }}>{visible.slice(a, b)}</mark>
+        {visible.slice(b)}
+      </>
+    )
+  }
+
   return (
     // La capa: del tamaño de lo que se ve (ver arriba). No captura toques; solo
     // el botón y el panel.
-    <div ref={capa} className="pointer-events-none fixed top-0 left-0 z-[60] h-dvh w-screen origin-top-left">
+    <div ref={capa} className="app pointer-events-none fixed top-0 left-0 z-[60] h-dvh w-screen origin-top-left" style={{ background: 'transparent' }}>
+      {/* En pantallas táctiles: botón redondo de 56 px (lienzo «Hoy móvil»).
+          En el ordenador se abre desde la barra lateral o con «/». */}
       <button
         type="button"
         onClick={abrir}
-        aria-label="Buscar lead por teléfono"
-        title="Buscar por teléfono ( / )"
-        className="pointer-events-auto absolute right-2 bottom-10 flex size-[26px] cursor-pointer items-center justify-center rounded-[6px] border border-f-linea-2 bg-f-panel text-f-tinta transition-transform active:scale-95 pointer-coarse:right-4 pointer-coarse:bottom-[max(56px,calc(env(safe-area-inset-bottom)+40px))] pointer-coarse:size-14 pointer-coarse:rounded-full pointer-coarse:shadow-[var(--sombra)]"
+        aria-label="Buscar teléfono"
+        title="Buscar teléfono ( / )"
+        className="pointer-events-auto absolute right-4 bottom-[max(88px,calc(env(safe-area-inset-bottom)+80px))] hidden size-14 cursor-pointer items-center justify-center rounded-full transition-transform active:scale-95 pointer-coarse:flex max-md:flex"
+        style={{ border: '1px solid var(--f-linea-2)', background: 'var(--f-alto-2)', color: 'var(--f-tinta)', boxShadow: 'var(--f-sombra)' }}
       >
-        <PhoneIcon className="size-3.5 pointer-coarse:size-6" />
+        <Ic n="search" t="l" />
       </button>
+
+      {/* Fondo oscurecido al abrir. */}
+      <div
+        className={`scrim absolute inset-0 transition-opacity duration-150 motion-reduce:transition-none ${abierto ? 'pointer-events-auto opacity-100' : 'opacity-0'}`}
+        onClick={cerrar}
+        aria-hidden
+      />
 
       {/* Siempre montado (ver arriba); oculto y fuera del orden de tabulación si está cerrado. */}
       <div
-        className={`absolute inset-x-0 top-0 flex justify-center px-3 pt-[max(12px,env(safe-area-inset-top))] transition-[opacity,translate] duration-150 ease-out motion-reduce:transition-none ${
-          abierto ? 'pointer-events-auto translate-y-0 opacity-100' : 'pointer-events-none -translate-y-2 opacity-0'
+        className={`absolute inset-x-0 top-0 flex justify-center px-3 pt-[max(72px,env(safe-area-inset-top))] transition-[opacity,translate] duration-150 ease-out motion-reduce:transition-none max-md:pt-[max(12px,env(safe-area-inset-top))] ${
+          abierto ? 'translate-y-0 opacity-100' : '-translate-y-2 opacity-0'
         }`}
         aria-hidden={!abierto}
       >
-        <div className="w-full max-w-md overflow-hidden rounded-[10px] border border-f-linea-2 bg-f-panel shadow-[var(--sombra)]">
+        <div role="dialog" aria-label="Buscar teléfono" className={`float w-full max-w-[520px] ${abierto ? 'pointer-events-auto' : ''}`} style={{ overflow: 'clip' }}>
           <form
             role="search"
             onSubmit={(e) => {
               e.preventDefault()
               if (filas.length === 1) ir(filas[0][1])
             }}
-            className="flex items-center gap-2 px-3"
+            style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 14px' }}
           >
-            <PhoneIcon className="size-4 flex-none text-f-tenue" aria-hidden />
-            <input
-              ref={campo}
-              tabIndex={abierto ? 0 : -1}
-              type="text"
-              inputMode="tel"
-              enterKeyHint="go"
-              autoComplete="off"
-              autoCorrect="off"
-              spellCheck={false}
-              placeholder="Teléfono que te llama"
-              aria-label="Teléfono que te llama"
-              value={texto}
-              onChange={(e) => setTexto(e.target.value)}
-              onBlur={() => !texto && cerrar()}
-              // 16 px: con menos, iOS hace zoom al enfocar.
-              className="h-12 min-w-0 flex-1 bg-transparent font-mono text-base text-f-tinta outline-none placeholder:text-f-tenue"
-            />
-            <button
-              type="button"
-              tabIndex={abierto ? 0 : -1}
-              onClick={cerrar}
-              aria-label="Cerrar"
-              className="flex size-9 flex-none cursor-pointer items-center justify-center rounded-full text-f-tenue hover:text-f-tinta"
-            >
-              <XIcon className="size-4" />
+            <Ic n="phone" t="l" className="tn" />
+            <label style={{ flex: 1 }}>
+              <span className="tn" style={{ display: 'block', fontSize: 12 }}>Teléfono que te llama</span>
+              <input
+                ref={campo}
+                tabIndex={abierto ? 0 : -1}
+                type="text"
+                inputMode="tel"
+                enterKeyHint="go"
+                autoComplete="off"
+                autoCorrect="off"
+                spellCheck={false}
+                aria-label="Teléfono que te llama"
+                value={texto}
+                onChange={(e) => setTexto(e.target.value)}
+                onBlur={() => !texto && cerrar()}
+                className="mono"
+                style={{ width: '100%', border: 0, background: 'transparent', color: 'var(--f-tinta)', fontSize: 22, outline: 'none', padding: '2px 0' }}
+              />
+            </label>
+            <span className="kbd max-md:hidden">Esc</span>
+            <button type="button" tabIndex={abierto ? 0 : -1} onClick={cerrar} aria-label="Cerrar" className="btn g ico sm" style={{ width: 28 }}>
+              <Ic n="x" t="s" />
             </button>
           </form>
 
-          {(aviso || filas.length > 0) && (
-            <div className="border-t border-f-linea-2" aria-live="polite">
-              {aviso && <p className="px-3 py-2 text-[13px] text-f-tenue">{aviso}</p>}
-              {filas.length > 0 && (
-                <ul>
-                  {filas.map(([telefono, leadKey, nombre, ciudad, etapa]) => (
-                    <li key={leadKey}>
-                      <button
-                        type="button"
-                        tabIndex={abierto ? 0 : -1}
-                        // Precarga al apoyar el dedo, antes de soltarlo.
-                        onPointerDown={() => router.prefetch(urlFicha(leadKey), { kind: PrefetchKind.FULL })}
-                        onClick={() => ir(leadKey)}
-                        className="flex w-full cursor-pointer items-baseline justify-between gap-3 px-3 py-2.5 text-left hover:bg-f-alto active:bg-f-alto"
-                      >
-                        <span className="min-w-0">
-                          <span className="block truncate font-medium text-f-tinta">{nombre || '(sin nombre)'}</span>
-                          <span className="block truncate text-[12.5px] text-f-tenue">
-                            {[ciudad, etapa.replaceAll('_', ' ')].filter(Boolean).join(' · ')}
-                          </span>
-                        </span>
-                        <span className="flex-none font-mono text-[12.5px] text-f-tenue">+{telefono}</span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
+          {aviso && (
+            <div className="t3" role="status" aria-live="polite" style={{ padding: '8px 14px', borderTop: '1px solid var(--f-linea)', fontSize: 13, background: 'var(--f-barra)' }}>
+              {aviso}
             </div>
           )}
+          {filas.map(([telefono, leadKey, nombre, ciudad, etapa]) => (
+            <button
+              key={leadKey}
+              type="button"
+              tabIndex={abierto ? 0 : -1}
+              // Precarga al apoyar el dedo, antes de soltarlo.
+              onPointerDown={() => router.prefetch(urlFicha(leadKey), { kind: PrefetchKind.FULL })}
+              onClick={() => ir(leadKey)}
+              className="row"
+              style={{ display: 'flex', width: '100%', alignItems: 'center', gap: 12, padding: '10px 14px', borderTop: '1px solid var(--f-linea)', textAlign: 'left', cursor: 'pointer', background: 'none', borderLeft: 0, borderRight: 0, borderBottom: 0, font: 'inherit' }}
+            >
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <b className="ell" style={{ display: 'block', fontWeight: 600 }}>{nombre || '(sin nombre)'}</b>
+                <div className="tn" style={{ fontSize: 12 }}>{[ciudad, etiquetaEtapa(etapa)].filter(Boolean).join(' · ')}</div>
+              </div>
+              <span className="mono" style={{ fontSize: 13 }}>{resaltar(telefono)}</span>
+            </button>
+          ))}
         </div>
       </div>
     </div>

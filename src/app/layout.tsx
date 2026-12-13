@@ -7,6 +7,7 @@ import { Toaster } from '@/components/ui/sonner'
 import { ProveedorTema } from '@/components/tema/proveedor'
 import { BotonTema } from '@/components/tema/boton-tema'
 import { Buscador } from '@/components/buscar/buscador'
+import { Sidebar } from '@/components/v2/sidebar'
 
 // El diseño usa IBM Plex Mono para todo lo que es dato (teléfono, horas,
 // identificadores) y una pila de palo seco del sistema para el texto.
@@ -32,30 +33,28 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     // Sin clase de tema fija: next-themes pone `.light` o `.dark` antes de
     // pintar (de ahí `suppressHydrationWarning`). Paletas en globals.css.
     <html lang="es" suppressHydrationWarning className={`${mono.variable} ${geist.variable} ${geistMono.variable}`}>
-      <body className="bg-lienzo text-foreground antialiased">
+      <body className="bg-f-lienzo text-f-tinta antialiased">
         <ProveedorTema>
-          {children}
-          {/* Avisos de los tickets («Copiado: /analizar-web …»). Arriba en el
-              centro: abajo a la derecha tapan el botón «Salir». */}
+          {usuario ? (
+            // Rediseño v2 (12/12/2026): barra lateral fija + la pantalla. En el
+            // móvil la barra pasa abajo (de ahí el hueco inferior).
+            <div className="app flex min-h-dvh overflow-x-clip">
+              <Sidebar usuario={usuario} salir={salir} />
+              <div className="min-w-0 flex-1 max-md:pb-[calc(72px+env(safe-area-inset-bottom))]">{children}</div>
+            </div>
+          ) : (
+            <>
+              {children}
+              {/* El botón de tema sale también en el login. */}
+              <div className="fixed right-2 bottom-2 z-50 flex items-center gap-1.5">
+                <BotonTema />
+              </div>
+            </>
+          )}
+          {/* Avisos («Copiado: /analizar-web …»). Arriba en el centro. */}
           <Toaster position="top-center" />
           {/* Buscar un lead por el teléfono que te llama (3/12/2026). */}
           {usuario && <Buscador />}
-          {/* Discreto, abajo a la derecha: la app es de un solo usuario. El
-              botón de tema sale también en el login. */}
-          <div className="fixed right-2 bottom-2 z-50 flex items-center gap-1.5">
-            <BotonTema />
-            {usuario && (
-              <form action={salir}>
-                <button
-                  type="submit"
-                  title={`Sesión: ${usuario}`}
-                  className="h-[26px] cursor-pointer rounded-[6px] border border-f-linea-2 bg-f-panel px-2 text-[11px] text-f-tenue opacity-60 hover:opacity-100"
-                >
-                  Salir
-                </button>
-              </form>
-            )}
-          </div>
         </ProveedorTema>
       </body>
     </html>

@@ -102,6 +102,8 @@ export type FilaLista = {
   nFotos: number
   respondeResenas: boolean
   etapa: string
+  /** Último resultado (`lead_estado.ultimo_resultado`): el chip «Etapa» del rediseño v2. */
+  ultimoResultado: string | null
   nIntentos: number
   /** Fecha comprometida ya formateada («4 sep»), o null. */
   compromiso: string | null
@@ -133,6 +135,7 @@ type FilaCruda = {
   n_fotos: number | null
   responde: boolean | null
   etapa: string | null
+  ultimo_resultado: string | null
   n_intentos: number | string | null
   proxima: string | null
   urge: boolean | null
@@ -163,7 +166,7 @@ export async function leadsDelOficio(
     `SELECT c.lead_key, c.title,
             COALESCE(c.ciudad_real, c.ciudad) AS ciudad,
             c.phone, c.phone_normalizado, c.review_count, c.review_rating,
-            c.open_hours, c.n_fotos, c.etapa, c.n_intentos,
+            c.open_hours, c.n_fotos, c.etapa, c.ultimo_resultado, c.n_intentos,
             to_char(c.proxima, 'YYYY-MM-DD') AS proxima,
             (c.proxima IS NOT NULL AND c.proxima <= current_date) AS urge,
             (jsonb_typeof(c.user_reviews) = 'array' AND EXISTS (
@@ -204,6 +207,7 @@ export async function leadsDelOficio(
       nFotos: f.n_fotos ?? 0,
       respondeResenas: Boolean(f.responde),
       etapa: f.etapa ?? 'nuevo',
+      ultimoResultado: f.ultimo_resultado,
       nIntentos: Number(f.n_intentos ?? 0),
       compromiso: fecha(f.proxima),
       urge: Boolean(f.urge),
@@ -224,7 +228,7 @@ export async function leadsDelOficio(
   return ordenada
 }
 
-export type CitaPendiente = { fecha: string; nombre: string; etapa: string }
+export type CitaPendiente = { fecha: string; nombre: string; etapa: string; resultado: string | null; dia: string }
 
 /**
  * Los leads del oficio que HOY no se pueden llamar porque tienen una fecha
@@ -237,8 +241,8 @@ export type CitaPendiente = { fecha: string; nombre: string; etapa: string }
  *    la agenda se quedará vacía siempre y sin dar ningún error.
  */
 export async function vuelvenALaCola(nicho: string, seccion: Seccion = 'sin_web'): Promise<CitaPendiente[]> {
-  const filas = await consulta<{ proxima: string; title: string | null; etapa: string | null }>(
-    `SELECT to_char(e.proxima, 'YYYY-MM-DD') AS proxima, l.title, e.etapa
+  const filas = await consulta<{ proxima: string; title: string | null; etapa: string | null; ultimo_resultado: string | null }>(
+    `SELECT to_char(e.proxima, 'YYYY-MM-DD') AS proxima, l.title, e.etapa, e.ultimo_resultado
        FROM leads l
        JOIN lead_estado e ON e.lead_key = l.lead_key
       WHERE l.nicho = $1
@@ -253,6 +257,8 @@ export async function vuelvenALaCola(nicho: string, seccion: Seccion = 'sin_web'
     fecha: fecha(f.proxima) ?? '—',
     nombre: f.title ?? '(sin nombre)',
     etapa: f.etapa ?? 'nuevo',
+    resultado: f.ultimo_resultado,
+    dia: f.proxima,
   }))
 }
 

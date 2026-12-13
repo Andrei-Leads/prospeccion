@@ -2,7 +2,7 @@
 
 > Foto del estado del proyecto para el agente que trabaje aquí (local o en la nube). Se actualiza cuando cambia el contexto. El historial de cambios y decisiones está en [`LOG.md`](LOG.md).
 >
-> Última actualización: 9/12/2026.
+> Última actualización: 12/12/2026.
 
 ## Negocio y objetivo
 
@@ -52,6 +52,10 @@ Por defecto (reversibles): alerta solo en la app; Claude solo redacta el email y
 ## Notas de los leads (5/12/2026)
 
 Sin grabación en la app (se probó y se quitó). Ysst pega el lead en un chat de Claude y graba un audio desde la web de Claude; Claude guarda el resumen en la tabla `notas` por el conector de Supabase y la lee para resumir un lead (consultas en `CLAUDE.md`). Tablas `notas` y `notas_audio` creadas (migración 0004).
+
+## Rediseño v2 (12/12/2026, en rama, sin pasar a `main`)
+
+Rama `claude/project-thread-tc5p8a`: diseño del canvas https://claude.ai/artifact/N59P1qCk1NnUirgX7ET2up. «Hoy» en `/`, cola en `/llamar`, tickets Sin web (`tickets.pipeline = 'sin_web'`, etapas Interesado → Videollamada agendada → Demo lista → Videollamada hecha → Oferta enviada → Seguimiento → Cliente / Perdido / En pausa), brief por lead (tabla `briefs`, skill `/resumir-lead`) y «Números» (`/numeros`). Las migraciones `crm_v2`, `briefs` y `motivo_no_responde` ya están aplicadas en Supabase (producción incluida): solo añaden. Detalle en el LOG del 12/12/2026.
 
 ## Diseño de la app
 

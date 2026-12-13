@@ -2,6 +2,26 @@
 
 > Lo relevante que cambia o se decide en Prospección, con fecha. Lo más nuevo, arriba. Cada sesión añade aquí sus cambios y decisiones; el estado actual resumido está en [`contexto.md`](contexto.md).
 
+## 12/12/2026
+
+- **Código — rediseño v2 implementado en la rama `claude/project-thread-tc5p8a`** (Ysst: «Implement everything in a new branch… then create a new deployment in vercel»; pasa a `main` solo cuando Ysst lo vea bien en la vista previa). Textos tal cual el canvas. Opciones elegidas por Claude, cambiables: «Hoy» 2A (lista) y brief 4A (siempre abierto).
+  - Tokens `f-*` y Geist en toda la app (`src/app/v2.css`), menú lateral, buscador, «Hoy» en `/` (la cola pasa a `/llamar`), ficha nueva (brief + línea de tiempo + panel de llamada con canal, motivo del «no» y próximo paso), tablero y página de ticket **Sin web** (`/tickets/sin-web`, `/tickets/[id]`), diálogos Cliente / Perdido / En pausa y «Números» (`/numeros`, embudo del mes frente al anterior; qué cuenta cada paso, en `src/lib/numeros.ts`).
+  - «Interesado» en un lead sin web crea su ticket Sin web en la misma operación y abre «Agendar».
+  - Brief: tabla `briefs` (lo escribe `/resumir-lead <lead_key>` o Ysst a mano).
+  - **Migraciones aplicadas en Supabase** (Ysst: «Yes, additive migrations»): `20261212000000_crm_v2` (columna `pipeline` en tickets, etapas Sin web, funciones, canales y motivos en `interacciones`), `20261212010000_briefs`, `20261212020000_motivo_no_responde`. Solo añaden; lo existente sigue funcionando.
+  - También: tablero Con web y «Cerrados» (Sin web + Con web) con el estilo nuevo, «Webs a mejorar», `/buscar` y login. Pendiente: la página de detalle de un ticket Con web sigue con el diseño anterior.
+
+- **Diseño — prototipo del rediseño v2 en un canvas de Claude Design** (Ysst: brief «Prospección CRM, new design (v2)»; nada cambia aún en el código): https://claude.ai/artifact/N59P1qCk1NnUirgX7ET2up
+  - 34 artboards con los entregables del §12: sidebar (expandida, contraída, barra inferior del móvil), «Hoy» A/B/móvil/vacío, cola (oficios, tabla, agotado, sin oficio), ficha A (brief fijo + línea de tiempo) y B (brief plegable + pestaña Web + resultado armado + atajos), estados del panel de llamada, ficha en el móvil y hoja «Resultado», tableros Sin web/Con web (panel lateral, arrastre, aviso «Llamar»), página del ticket (Demo lista, oferta, email + diálogo Robinson), diálogos de cierre, «Cerrados», «Números», búsqueda, «Webs a mejorar» + /buscar, login, tema claro y hoja de componentes.
+  - Colores solo con los tokens del brief (`f-*`, `naranja`, `estrella`) en una hoja de estilos compartida; iconos lucide en lugar de los emoji de la ficha.
+  - Decisiones de diseño a revisar: «Próximo paso» sustituye a la columna «Compromiso» en la cola; el selector de oficio es una columna secundaria dentro de la página; el brief, la línea de tiempo y el panel de llamada son piezas compartidas (ficha, ticket, panel lateral).
+  - **Pantallas que faltaban** (Ysst: «Follow-up for Claude Design: missing screens»), 45 artboards en total:
+    - Ticket Sin web: «Ahora: agendar la videollamada» (fecha, hora, plataforma, enlace opcional, «Agendar») y, tras agendar, el WhatsApp de confirmación con «Copiar mensaje de confirmación»; «Ahora: construir la demo» (`/construir-web`, «Confirmado por WhatsApp», «Recordatorio el día antes»); «Ahora: seguimiento» con los puntos +2, +5 y +10, «Aceptó», «Rechazó», «Hice seguimiento» y «¿Cerrar el expediente?» tras el tercero sin respuesta.
+    - Ticket Con web: editor del email («Asunto», «Email», «¿Por qué lo cambias? (opcional)», «Guardar mi versión»).
+    - «Informes» con «2 versiones anteriores» abierto (solo «Ver»; no se añadió «Restaurar» porque no está en el brief).
+    - Ficha: pestañas «Fotos» (con fotos, «Descargando… (hasta 1 min)», foto rota, aviso ámbar sin fotos, Street View), «Reseñas» («💬 Respuesta del propietario», vacía) y «Horario» (hoy/mañana, «🏷️ Atributos de Google», vacía).
+    - Cola Sin web: fila con la etapa «Contactado (antiguo)».
+
 ## 9/12/2026
 
 - **Cambio — «siguiente» salta los «web mejorable» y, con «abiertos primero», los cerrados** (Ysst: llamando carpintería metálica con «Ahora mismo» activado, tras marcar «Buzón» y pasar al siguiente le salían negocios ya marcados «web mejorable»):

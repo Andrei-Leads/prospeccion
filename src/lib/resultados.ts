@@ -30,7 +30,7 @@ export type Resultado = {
   /** Días de cadencia hasta el próximo toque. 0 = cierra el lead. */
   dias: number
   tecla: string | null
-  grupo: 'Sin contacto' | 'Contacto' | 'Embudo' | 'Descartar'
+  grupo: 'Sin conversación' | 'Habló, no con el dueño' | 'Habló con el dueño' | 'Salida' | 'Embudo'
   /** Acción sugerida que se guarda si no se escribe otra. */
   accion: string | null
 }
@@ -42,15 +42,18 @@ export type Resultado = {
  * marca aparte (tabla `webs_mejorables`), y va al lado de estos botones.
  */
 export const RAPIDOS: Resultado[] = [
-  { codigo: 'buzon',         etiqueta: 'Buzón',         tipo: 'avance', dias: 2, tecla: '1',  grupo: 'Sin contacto', accion: 'Volver a llamar' },
-  { codigo: 'contactado',    etiqueta: 'Contactado',    tipo: 'avance', dias: 3, tecla: '2',  grupo: 'Contacto',     accion: null },
-  { codigo: 'interesado',    etiqueta: 'Interesado',    tipo: 'avance', dias: 1, tecla: '3',  grupo: 'Contacto',     accion: null },
-  { codigo: 'no_interesado', etiqueta: 'No interesado', tipo: 'salida', dias: 0, tecla: '4',  grupo: 'Descartar',    accion: null },
-  // «Núm. no existe» (4/12/2026, a petición de Ysst): reutiliza el código
-  // `numero_erroneo`, que `lead_estado` ya entiende (rango -1 → descartado):
-  // el lead sale de la cola sin marcar `no_llamar`, y no hace falta migración.
-  { codigo: 'numero_erroneo', etiqueta: 'Núm. no existe', tipo: 'salida', dias: 0, tecla: null, grupo: 'Descartar',    accion: null },
-  { codigo: 'no_llamar',     etiqueta: 'NO LLAMAR',     tipo: 'salida', dias: 0, tecla: null, grupo: 'Descartar',    accion: null },
+  // Rediseño v2 (12/12/2026, lienzo «PanelLlamada»): «Contactado» se parte en
+  // Filtro / Aplazado / Lo pensará (migración 0007 los ordena en `lead_estado`).
+  { codigo: 'buzon',          etiqueta: 'Buzón',          tipo: 'avance', dias: 2, tecla: '1',  grupo: 'Sin conversación',       accion: 'Volver a llamar' },
+  { codigo: 'no_contesta',    etiqueta: 'No contesta',    tipo: 'avance', dias: 2, tecla: '5',  grupo: 'Sin conversación',       accion: 'Volver a llamar' },
+  { codigo: 'filtro',         etiqueta: 'Filtro',         tipo: 'avance', dias: 2, tecla: '6',  grupo: 'Habló, no con el dueño', accion: 'Volver a llamar' },
+  { codigo: 'aplazado',       etiqueta: 'Aplazado',       tipo: 'avance', dias: 7, tecla: '7',  grupo: 'Habló con el dueño',     accion: 'Volver a llamar' },
+  { codigo: 'lo_pensara',     etiqueta: 'Lo pensará',     tipo: 'avance', dias: 3, tecla: '8',  grupo: 'Habló con el dueño',     accion: 'Volver a llamar' },
+  { codigo: 'interesado',     etiqueta: 'Interesado',     tipo: 'avance', dias: 1, tecla: '3',  grupo: 'Habló con el dueño',     accion: 'Videollamada' },
+  { codigo: 'no_interesado',  etiqueta: 'No interesado',  tipo: 'salida', dias: 0, tecla: '4',  grupo: 'Salida',                 accion: null },
+  // «Núm. no existe» (4/12/2026): reutiliza `numero_erroneo` (rango -1 → descartado).
+  { codigo: 'numero_erroneo', etiqueta: 'Núm. no existe', tipo: 'salida', dias: 0, tecla: null, grupo: 'Salida',                 accion: null },
+  { codigo: 'no_llamar',      etiqueta: 'NO LLAMAR',      tipo: 'salida', dias: 0, tecla: null, grupo: 'Salida',                 accion: null },
 ]
 
 /**
@@ -58,8 +61,11 @@ export const RAPIDOS: Resultado[] = [
  * los sigue interpretando): hacen falta para poner nombre al historial.
  */
 const HISTORICOS: Resultado[] = [
-  { codigo: 'no_contesta',         etiqueta: 'No contesta',     tipo: 'avance', dias: 2,  tecla: null, grupo: 'Sin contacto', accion: 'Volver a llamar' },
-  { codigo: 'pide_info',           etiqueta: 'Pide info',       tipo: 'avance', dias: 2,  tecla: null, grupo: 'Contacto', accion: null },
+  { codigo: 'contactado',          etiqueta: 'Contactado (antiguo)', tipo: 'avance', dias: 3, tecla: null, grupo: 'Habló con el dueño', accion: null },
+  { codigo: 'pide_info',           etiqueta: 'Pide info',       tipo: 'avance', dias: 2,  tecla: null, grupo: 'Habló con el dueño', accion: null },
+  { codigo: 'no_vino',             etiqueta: 'No vino',         tipo: 'avance', dias: 0,  tecla: null, grupo: 'Embudo', accion: null },
+  { codigo: 'oferta_enviada',      etiqueta: 'Oferta enviada',  tipo: 'avance', dias: 0,  tecla: null, grupo: 'Embudo', accion: null },
+  { codigo: 'seguimiento',         etiqueta: 'Seguimiento',     tipo: 'avance', dias: 0,  tecla: null, grupo: 'Embudo', accion: null },
   { codigo: 'web_en_construccion', etiqueta: 'Montando su web', tipo: 'avance', dias: 2,  tecla: null, grupo: 'Embudo', accion: null },
   { codigo: 'meet_agendado',       etiqueta: 'Meet agendado',   tipo: 'avance', dias: 1,  tecla: null, grupo: 'Embudo', accion: null },
   { codigo: 'meet_realizado',      etiqueta: 'Meet hecho',      tipo: 'avance', dias: 2,  tecla: null, grupo: 'Embudo', accion: null },
@@ -67,7 +73,7 @@ const HISTORICOS: Resultado[] = [
   { codigo: 'cliente',             etiqueta: 'Cliente 20 €',    tipo: 'avance', dias: 15, tecla: null, grupo: 'Embudo', accion: null },
   { codigo: 'upsell_ofrecido',     etiqueta: 'Upsell ofrecido', tipo: 'avance', dias: 7,  tecla: null, grupo: 'Embudo', accion: null },
   { codigo: 'upsell_vendido',      etiqueta: 'Upsell vendido',  tipo: 'avance', dias: 30, tecla: null, grupo: 'Embudo', accion: null },
-  { codigo: 'perdido',             etiqueta: 'Perdido',         tipo: 'salida', dias: 0,  tecla: null, grupo: 'Descartar', accion: null },
+  { codigo: 'perdido',             etiqueta: 'Perdido',         tipo: 'salida', dias: 0,  tecla: null, grupo: 'Salida', accion: null },
 ]
 
 /** El panel de «Otros»: vacío desde el 01/12/2026 (la ficha oculta el botón). */
@@ -108,5 +114,17 @@ export function tonoResultado(codigo: string | null): 'si' | 'no' | 'neutro' {
   const r = codigo ? POR_CODIGO.get(codigo) : undefined
   if (!r) return 'neutro'
   if (r.tipo === 'salida') return 'no'
-  return r.grupo === 'Sin contacto' ? 'neutro' : 'si'
+  return r.grupo === 'Sin conversación' ? 'neutro' : 'si'
+}
+
+/** Grupos del panel de resultado, en orden (lienzo «PanelLlamada»). */
+export const GRUPOS_PANEL = ['Sin conversación', 'Habló, no con el dueño', 'Habló con el dueño', 'Salida'] as const
+
+/**
+ * Nombre del último resultado para el chip «Etapa» de la cola y de Hoy.
+ * `contactado` ya no existe como botón: sale como «Contactado (antiguo)».
+ */
+export function etiquetaResultado(codigo: string | null, nIntentos: number): string {
+  if (!codigo || nIntentos === 0) return 'Nuevo'
+  return POR_CODIGO.get(codigo)?.etiqueta ?? codigo.replace(/_/g, ' ')
 }
