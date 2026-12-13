@@ -56,7 +56,7 @@ export async function clienteDeLead(leadKey: string): Promise<ClienteDeLead | nu
     const [f] = await consulta<{ id: string | number; estado: EstadoCliente; alta_at: Date; cancela_at: Date | null }>(
       `SELECT id, estado, alta_at, cancela_at
          FROM public.clientes
-        WHERE lead_key = $1 AND livemode = $2
+        WHERE lead_key = $1 AND livemode = $2 AND sustituido_por IS NULL
         ORDER BY (estado <> 'baja') DESC, alta_at DESC, id DESC
         LIMIT 1`,
       [leadKey, livemodeVisible()],

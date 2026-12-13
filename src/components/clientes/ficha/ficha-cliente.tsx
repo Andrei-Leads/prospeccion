@@ -12,34 +12,31 @@ import { useRef, useState, useTransition } from 'react'
 import { toast } from 'sonner'
 import { Ic } from '@/components/v2/ic'
 import { ENLACE_PORTAL } from '@/lib/clientes/planes'
+import { ENLACES_DE_PAGO, enlaceDePago } from '@/lib/clientes/enlace-lead'
 import type { ClienteDetalle } from '@/lib/clientes/consultas'
 import { enlaceCrm, enlaceStripe, enlaceWhatsApp, estadoChip, telefonoParaCopiar, telefonoVisible } from '../lista/formato'
 import { copiar, EnlaceMenu, ItemMenu, MenuMas, NombreCortado, SepMenu } from '../lista/piezas'
 import { banner, filaHistorial, filasCobros, subtitulo, suscripcion, webChip, type AccionBanner } from './formato'
-import { accionAnotarNota, accionGuardarNotas, accionMarcarDespublicada } from '@/app/(clientes)/clientes/[id]/acciones'
+import { accionAnotarNota, accionGuardarNotas, accionMarcarDespublicada, accionPasarASinAsignar } from '@/app/(clientes)/clientes/[id]/acciones'
+import { useRouter } from 'next/navigation'
 import { DialogoBaja, DialogoCobro, EditarWeb } from './dialogos'
-
-/**
- * Enlace de pago del plan mensual («Copiar enlace del plan mensual», pago
- * único). Stripe → Enlaces de pago → «Plan estándar» → Copiar. Mientras sea
- * null, el botón avisa de que falta configurarlo (como `ENLACE_PORTAL`).
- */
-export const ENLACE_PLAN_MENSUAL: string | null = null
 
 function copiarPortal() {
   if (!ENLACE_PORTAL) toast.error('Falta configurar el portal de clientes de Stripe')
   else void copiar(ENLACE_PORTAL, 'Enlace para cambiar la tarjeta copiado')
 }
 
-function copiarPlanMensual() {
-  if (!ENLACE_PLAN_MENSUAL) toast.error('Falta configurar el enlace del plan mensual')
-  else void copiar(ENLACE_PLAN_MENSUAL, 'Enlace del plan mensual copiado')
+/** Pago único → plan mensual: el enlace estándar, identificado con su lead si lo tiene. */
+function copiarPlanMensual(leadKey: string | null) {
+  const url = leadKey ? enlaceDePago('estandar', leadKey) : ENLACES_DE_PAGO[0].base
+  void copiar(url, 'Enlace del plan mensual copiado')
 }
 
 const lblTinta: React.CSSProperties = { color: 'var(--f-tinta)' }
 
 export function FichaCliente({ c }: { c: ClienteDetalle }) {
   const [dlg, setDlg] = useState<'cobro' | 'baja' | null>(null)
+  const vincular = useVincular()
   const est = estadoChip(c)
   const crm = enlaceCrm(c.leadKey)
   const stripe = enlaceStripe(c.stripe.customerId, c.livemode)
@@ -63,7 +60,7 @@ export function FichaCliente({ c }: { c: ClienteDetalle }) {
       )}
       {telefono && <ItemMenu icono="copy" onClick={() => void copiar(telefonoParaCopiar(telefono), 'Teléfono copiado')}>Copiar teléfono</ItemMenu>}
       {c.email && <ItemMenu icono="copy" onClick={() => void copiar(c.email!, 'Email copiado')}>Copiar email</ItemMenu>}
-      {!c.leadKey && <EnlaceMenu icono="link" href="/clientes/sin-asignar">Vincular a un lead</EnlaceMenu>}
+      {!c.leadKey && <ItemMenu icono="link" onClick={() => vincular(c.id)}>Vincular a un lead</ItemMenu>}
       {stripe && <EnlaceMenu icono="ext" href={stripe}>Ver en Stripe ↗</EnlaceMenu>}
       {manual && c.estado !== 'baja' && (
         <>
@@ -160,7 +157,7 @@ export function FichaCliente({ c }: { c: ClienteDetalle }) {
                   {b.acciones.length > 0 && (
                     <span style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                       {b.acciones.map((a, i) => (
-                        <BotonBanner key={a.tipo} a={a} primario={i === 0 && (a.tipo === 'portal' || a.tipo === 'despublicar')} clienteId={c.id} nombre={c.nombre} />
+                        <BotonBanner key={a.tipo} a={a} primario={i === 0 && (a.tipo === 'portal' || a.tipo === 'despublicar')} clienteId={c.id} nombre={c.nombre} leadKey={c.leadKey} />
                       ))}
                     </span>
                   )}
@@ -263,10 +260,7 @@ export function FichaCliente({ c }: { c: ClienteDetalle }) {
               ) : (
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 14 }}>
                   <span className="tn">Sin lead del CRM</span>
-                  <Link href="/clientes/sin-asignar" className="btn sm plain" style={{ marginLeft: 'auto' }}>
-                    <Ic n="link" t="s" />
-                    Vincular
-                  </Link>
+                  <BotonVincular clienteId={c.id} />
                 </div>
               )}
             </section>
@@ -301,7 +295,7 @@ function Par({ k, v, color, clase }: { k: string; v: string; color?: string; cla
   )
 }
 
-function BotonBanner({ a, primario, clienteId, nombre }: { a: AccionBanner; primario: boolean; clienteId: number; nombre: string }) {
+function BotonBanner({ a, primario, clienteId, nombre, leadKey }: { a: AccionBanner; primario: boolean; clienteId: number; nombre: string; leadKey: string | null }) {
   const [pendiente, empezar] = useTransition()
   const clase = `btn${primario ? ' p' : ''}`
   switch (a.tipo) {
@@ -316,7 +310,7 @@ function BotonBanner({ a, primario, clienteId, nombre }: { a: AccionBanner; prim
         <Link href={a.href} className={`${clase} plain`}><Ic n="phone" t="s" />Llamar</Link>
       )
     case 'plan-mensual':
-      return <button type="button" className={clase} onClick={copiarPlanMensual}><Ic n="copy" t="s" />Copiar enlace del plan mensual</button>
+      return <button type="button" className={clase} onClick={() => copiarPlanMensual(leadKey)}><Ic n="copy" t="s" />Copiar enlace del plan mensual</button>
     case 'despublicar':
       return (
         <button
@@ -592,5 +586,39 @@ function Notas({ c }: { c: ClienteDetalle }) {
         onBlur={() => void guardar()}
       />
     </section>
+  )
+}
+
+/** Cliente sin lead → «Sin asignar», donde se elige el lead. */
+function useVincular() {
+  const router = useRouter()
+  return (clienteId: number) => {
+    void accionPasarASinAsignar(clienteId).then((r) => {
+      if (r.ok) router.push('/clientes/sin-asignar')
+      else toast.error(r.error)
+    })
+  }
+}
+
+function BotonVincular({ clienteId }: { clienteId: number }) {
+  const router = useRouter()
+  const [pendiente, empezar] = useTransition()
+  return (
+    <button
+      type="button"
+      className="btn sm plain"
+      style={{ marginLeft: 'auto' }}
+      disabled={pendiente}
+      onClick={() =>
+        empezar(async () => {
+          const r = await accionPasarASinAsignar(clienteId)
+          if (r.ok) router.push('/clientes/sin-asignar')
+          else toast.error(r.error)
+        })
+      }
+    >
+      <Ic n="link" t="s" />
+      Vincular
+    </button>
   )
 }

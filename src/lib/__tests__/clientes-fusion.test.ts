@@ -128,6 +128,35 @@ test('la factura llega antes que el checkout → manda el de Stripe y el manual 
     const { rows: ev } = await c.query(
       `SELECT texto FROM public.cliente_eventos WHERE cliente_id = $1 AND tipo = 'baja'`, [manual])
     assert.match(String(ev[0].texto), /Sustituido por el cliente de Stripe/)
+    // Marcado como sustituido: las listas lo esconden.
+    assert.equal(Number(m.sustituido_por), stripe)
+    assert.equal(m.web_estado, 'sin_publicar')
+  })
+})
+
+test('un cliente de pago único que se suscribe después sigue siendo un solo cliente', { skip: !URL_PG }, async () => {
+  await enTransaccion(async (c) => {
+    const lead = 'FUSION_test_4'
+    await preparar(c, lead)
+    // Sin cliente manual: este lead pagó antes la web por recomendación.
+    await c.query(`DELETE FROM public.clientes WHERE lead_key = $1`, [lead])
+    const unico = evento('evt_U1', 'checkout.session.completed', sesion({
+      id: 'cs_U1', mode: 'payment', customer: null, subscription: null, ref: lead, total: 10000,
+    }), live)
+    const r1 = await aplicarEvento(c, interpretar(unico), unico)
+    const id = Number(r1.clienteId)
+    const { rows: [u] } = await c.query('SELECT estado FROM public.clientes WHERE id = $1', [id])
+    assert.equal(u.estado, 'pago_unico')
+
+    const sus = evento('evt_U2', 'checkout.session.completed', sesion({
+      id: 'cs_U2', mode: 'subscription', customer: 'cus_U2', subscription: 'sub_U2', ref: lead, total: 1900,
+    }), { ...live, created: T0 + 60 })
+    const r2 = await aplicarEvento(c, interpretar(sus), sus)
+    assert.equal(Number(r2.clienteId), id)
+    const { rows } = await c.query('SELECT * FROM public.clientes WHERE lead_key = $1', [lead])
+    assert.equal(rows.length, 1)
+    assert.equal(rows[0].estado, 'activo')
+    assert.equal(rows[0].stripe_subscription_id, 'sub_U2')
   })
 })
 

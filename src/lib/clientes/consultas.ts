@@ -500,7 +500,7 @@ export async function resumen(): Promise<Resumen> {
          (SELECT coalesce(sum(b.importe), 0) FROM public.cobros b
            WHERE b.livemode = $1 AND b.estado = 'pagado'
              AND b.fecha >= ${inicioMes(2)} AND b.fecha < ${finMes(2)}) AS cobrado_mes
-         FROM public.clientes WHERE livemode = $1 AND asignacion <> 'pendiente'`,
+         FROM public.clientes WHERE livemode = $1 AND asignacion <> 'pendiente' AND sustituido_por IS NULL`,
       [lm, mes],
     ),
     consulta<Fila>(
@@ -691,7 +691,7 @@ export async function contadoresMenu(): Promise<ContadoresMenu> {
 
 export async function listaClientes(filtro: FiltroClientes = {}): Promise<ClienteFila[]> {
   const valores: unknown[] = [livemodeVisible()]
-  const donde = ['r.livemode = $1']
+  const donde = ['r.livemode = $1', 'r.sustituido_por IS NULL']
   const estado = filtro.estado ?? 'todos'
   if (estado === 'vigentes') donde.push(`r.estado IN ('activo', 'cancela', 'impago')`)
   else if (estado !== 'todos') {

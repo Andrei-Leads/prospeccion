@@ -7,8 +7,11 @@
  * Ysst tenga que hacer nada. Los `lead_key` (place id de Google) son letras,
  * dígitos, `-` y `_`, que Stripe acepta; se codifican igual por si acaso.
  *
- * Sin dependencias: lo usa un componente de cliente.
+ * Las URL base salen de `enlaces.ts` (una sola fuente). Sin dependencias de
+ * servidor: lo usa un componente de cliente.
  */
+
+import { ENLACES_PAGO } from './enlaces'
 
 export type IdEnlace = 'estandar' | 'recomendacion'
 
@@ -25,13 +28,13 @@ export const ENLACES_DE_PAGO: readonly EnlaceDePago[] = [
     id: 'estandar',
     nombre: 'Plan estándar',
     precio: '19 €/mes',
-    base: 'https://buy.stripe.com/eVq8wR7TddWg0l95NB8so03?prefilled_promo_code=WEBINCLUIDA',
+    base: ENLACES_PAGO.find((e) => e.id === 'estandar')!.url,
   },
   {
     id: 'recomendacion',
     nombre: 'Web por recomendación',
     precio: '100 €',
-    base: 'https://buy.stripe.com/dRm7sNflF7xSaZN5NB8so04?prefilled_promo_code=WEBREFERIDO',
+    base: ENLACES_PAGO.find((e) => e.id === 'recomendacion')!.url,
   },
 ]
 

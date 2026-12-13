@@ -80,6 +80,9 @@ create table public.clientes (
     dominio_del_cliente         boolean not null default false,
     notas                       text
         constraint clientes_notas_check check (notas is null or length(notas) <= 10000),
+    -- Cliente manual (o de pago único) sustituido por el de Stripe del mismo lead
+    -- cuando Stripe se adelantó al checkout: queda de baja y fuera de las listas.
+    sustituido_por              bigint references public.clientes (id),
     creado_at                   timestamptz not null default now(),
     actualizado_at              timestamptz not null default now(),
     -- Con lead ⇔ vinculado (auto o manual).
@@ -89,6 +92,7 @@ create table public.clientes (
         (origen = 'stripe') = (stripe_customer_id is not null or stripe_checkout_session_id is not null)),
     constraint clientes_manual_live_check check (origen = 'stripe' or livemode),
     constraint clientes_baja_check check ((estado = 'baja') = (baja_at is not null)),
+    constraint clientes_sustituido_check check (sustituido_por is null or estado = 'baja'),
     constraint clientes_despublicar_check check (web_estado <> 'despublicar' or web_despublicar_desde is not null),
     constraint clientes_despublicada_check check (web_estado <> 'despublicada' or web_despublicada_at is not null)
 );

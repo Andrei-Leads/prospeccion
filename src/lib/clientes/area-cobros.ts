@@ -210,7 +210,7 @@ export type WebFila = {
 export async function websClientes(): Promise<WebFila[]> {
   const filas = await consulta<Fila>(
     `SELECT * FROM public.clientes
-      WHERE livemode = $1 AND asignacion <> 'pendiente'
+      WHERE livemode = $1 AND asignacion <> 'pendiente' AND sustituido_por IS NULL
         AND (web_estado <> 'sin_publicar' OR web_dominio IS NOT NULL OR estado <> 'baja')
       ORDER BY CASE web_estado WHEN 'despublicar' THEN 0 WHEN 'publicada' THEN 1 WHEN 'sin_publicar' THEN 2 ELSE 3 END,
                web_despublicar_desde NULLS LAST, alta_at DESC, id`,

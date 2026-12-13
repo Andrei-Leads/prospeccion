@@ -10,6 +10,7 @@ import { refresh } from 'next/cache'
 import { hayUsuario } from '@/lib/supabase/servidor'
 import {
   darDeBajaManual,
+  deshacerVinculo,
   guardarNotas,
   guardarWeb,
   marcarDespublicada,
@@ -66,4 +67,13 @@ export async function accionRegistrarCobro(id: number, datos: { importe: number;
 
 export async function accionDarDeBaja(id: number, fecha: string): Promise<Resultado> {
   return ejecutar('baja manual', id, (i) => darDeBajaManual(i, fecha || null))
+}
+
+/**
+ * «Vincular» desde la ficha de un cliente sin lead: vuelve a «Sin asignar»
+ * (allí están las sugerencias y el buscador). Un «Crear cliente sin lead»
+ * anterior se deshace; uno ya pendiente no cambia.
+ */
+export async function accionPasarASinAsignar(id: number): Promise<Resultado> {
+  return ejecutar('pasar a sin asignar', id, (i) => deshacerVinculo(i), false)
 }

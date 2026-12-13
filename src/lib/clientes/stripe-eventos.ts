@@ -632,15 +632,17 @@ export async function ticketACliente(
 }
 
 /**
- * Cliente creado a mano («Sin Stripe», p. ej. al cerrar el ticket como
- * «Cliente») que espera su pago de Stripe: del mismo lead, vigente y del mismo
- * modo (los manuales son live: un pago de prueba nunca lo toca). Bloqueado.
+ * Cliente del mismo lead y del mismo modo que espera su pago de Stripe: uno
+ * creado a mano («Sin Stripe», p. ej. al cerrar el ticket como «Cliente»; los
+ * manuales son live, así que un pago de prueba nunca lo toca) o uno de pago
+ * único que ahora se suscribe al plan mensual. Bloqueado.
  */
 async function manualDelLead(c: Conexion, ev: EventoInterpretado, leadKey: string, salvo: number | null = null) {
   return una<FilaCliente>(
     c,
     `SELECT ${COLUMNAS_CLIENTE} FROM public.clientes
-      WHERE lead_key = $1 AND origen = 'manual' AND livemode = $2 AND estado <> 'baja' AND id IS DISTINCT FROM $3
+      WHERE lead_key = $1 AND livemode = $2 AND estado <> 'baja' AND id IS DISTINCT FROM $3
+        AND (origen = 'manual' OR (estado = 'pago_unico' AND stripe_subscription_id IS NULL))
       ORDER BY id DESC LIMIT 1 FOR UPDATE`,
     [leadKey, ev.livemode, salvo],
   )
@@ -694,9 +696,11 @@ async function sustituirManual(c: Conexion, ev: EventoInterpretado, cl: FilaClie
   await c.query(
     `UPDATE public.clientes
         SET estado = 'baja', baja_at = alta_at, cancela_at = NULL, proximo_cobro = NULL,
-            impago_desde = NULL, proximo_reintento = NULL, actualizado_at = now()
+            impago_desde = NULL, proximo_reintento = NULL, sustituido_por = $2,
+            web_estado = 'sin_publicar', web_despublicar_desde = NULL, web_despublicada_at = NULL,
+            actualizado_at = now()
       WHERE id = $1`,
-    [m.id],
+    [m.id, cl.id],
   )
   await anotar(c, m.id, 'baja', `Sustituido por el cliente de Stripe #${cl.id}: el pago llegó por Stripe.`, ev.id)
   await anotar(c, cl.id, 'vinculacion', `Sustituye al cliente #${m.id}, dado de alta sin Stripe.`, ev.id)
