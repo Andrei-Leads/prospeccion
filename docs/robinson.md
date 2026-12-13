@@ -34,7 +34,7 @@ La Lista Robinson es una lista de personas que han dicho «no me llaméis para v
    ```
 
    (Esto es contenido del archivo `.env.local`, no un comando.)
-3. **Migración** `20261213000000_robinson.sql` aplicada en Supabase (solo añade).
+3. **Migración** `20261213000000_robinson.sql` aplicada en Supabase (solo añade; hecho el 13/12/2026).
 4. **Primera comprobación de todos los leads** (siguiente apartado). Hasta entonces, **no se despliega** el código que filtra: sin consultas, las listas saldrían vacías.
 
 ## Comprobar los leads (primera vez y después de cada scraping)
