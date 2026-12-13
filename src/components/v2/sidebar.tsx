@@ -7,13 +7,19 @@
  *
  * Los números se piden a `/api/menu` al cambiar de pantalla: el layout no se
  * vuelve a pintar al navegar.
+ *
+ * Desde el 13/12/2026 arriba va el selector de apps (CRM / Clientes) en lugar
+ * de «Prospección», con el punto rojo de lo urgente de Clientes
+ * (`/api/clientes/menu`), y la hoja «Más» del móvil empieza por las apps.
  */
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useTheme } from 'next-themes'
 import { Ic, type NombreIcono } from './ic'
+import { FilasApps, SelectorApps, useApp } from '@/components/apps/selector'
+import { HojaMas } from '@/components/apps/hoja-mas'
 
 type Menu = {
   hoy: number
@@ -57,6 +63,9 @@ export function Sidebar({ usuario, salir }: { usuario: string; salir: () => Prom
   const [menu, setMenu] = useState<Menu | null>(null)
   const [contraida, setContraida] = useState(false)
   const [masAbierto, setMasAbierto] = useState(false)
+  const [avisoClientes, setAvisoClientes] = useState<number | null>(null)
+  const barra = useRef<HTMLElement>(null)
+  useApp('crm', barra)
   const { resolvedTheme, systemTheme, setTheme } = useTheme()
   const montado = useSyncExternalStore(nada, () => true, () => false)
   const oscuro = !montado || resolvedTheme !== 'light'
@@ -72,6 +81,10 @@ export function Sidebar({ usuario, salir }: { usuario: string; salir: () => Prom
     fetch('/api/menu', { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : null))
       .then((m: Menu | null) => vigente && m && setMenu(m))
+      .catch(() => {})
+    fetch('/api/clientes/menu', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((m: { alerta: number } | null) => vigente && m && setAvisoClientes(m.alerta))
       .catch(() => {})
     // eslint-disable-next-line react-hooks/set-state-in-effect -- cerrar «Más» al navegar
     setMasAbierto(false)
@@ -122,18 +135,27 @@ export function Sidebar({ usuario, salir }: { usuario: string; salir: () => Prom
   )
 
   const avisos = menu?.avisos ?? 0
+  const cerrarMas = useCallback(() => setMasAbierto(false), [])
+  const masEnlace = (k: Clave, href: string, icono: NombreIcono, texto: string, cuenta?: number) => (
+    <Link href={href} className={cls(k)} aria-current={k === a ? 'page' : undefined} style={{ height: 44, fontSize: 15 }}>
+      <Ic n={icono} />
+      {texto}
+      {cuenta !== undefined && <span className="n">{n(cuenta)}</span>}
+    </Link>
+  )
 
   return (
     <>
       {/* ───────────── Ordenador ───────────── */}
       {!contraida ? (
         <nav
-          aria-label="Principal"
+          ref={barra}
+          aria-label="CRM"
           className="sticky top-0 hidden h-dvh flex-none overflow-y-auto md:flex"
-          style={{ width: 232, background: 'var(--f-barra)', borderRight: '1px solid var(--f-linea)', flexDirection: 'column', gap: 2, padding: '14px 10px' }}
+          style={{ width: 232, background: 'var(--f-barra)', borderRight: '1px solid var(--f-linea)', flexDirection: 'column', gap: 2, padding: '12px 10px 14px' }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 4px 0 10px', height: 32, marginBottom: 10 }}>
-            <span className="lbl" style={{ color: 'var(--f-tinta)', letterSpacing: '.14em' }}>Prospección</span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 4, marginBottom: 10 }}>
+            <SelectorApps app="crm" aviso={avisoClientes} />
             <button type="button" className="btn g ico sm" aria-label="Contraer menú" title="Contraer menú" style={{ width: 28 }} onClick={alternar}>
               <Ic n="panel" t="s" />
             </button>
@@ -188,11 +210,13 @@ export function Sidebar({ usuario, salir }: { usuario: string; salir: () => Prom
         </nav>
       ) : (
         <nav
-          aria-label="Principal"
+          ref={barra}
+          aria-label="CRM"
           className="sticky top-0 hidden h-dvh flex-none overflow-y-auto md:flex"
-          style={{ width: 56, background: 'var(--f-barra)', borderRight: '1px solid var(--f-linea)', flexDirection: 'column', alignItems: 'center', gap: 4, padding: '14px 8px' }}
+          style={{ width: 56, background: 'var(--f-barra)', borderRight: '1px solid var(--f-linea)', flexDirection: 'column', alignItems: 'center', gap: 4, padding: '12px 8px 14px' }}
         >
-          <button type="button" className="btn g ico" aria-label="Expandir menú" title="Expandir menú" style={{ marginBottom: 10 }} onClick={alternar}>
+          <SelectorApps app="crm" contraida aviso={avisoClientes} />
+          <button type="button" className="btn g ico" aria-label="Expandir menú" title="Expandir menú" style={{ marginBottom: 6 }} onClick={alternar}>
             <Ic n="panel" />
           </button>
           {icono('hoy', '/', 'hoy', `Hoy · ${n(menu?.hoy)}`, `Hoy, ${n(menu?.hoy)} pendientes`, undefined, menu && menu.hoy > 0 ? 'var(--f-no)' : undefined)}
@@ -244,32 +268,29 @@ export function Sidebar({ usuario, salir }: { usuario: string; salir: () => Prom
           Más
         </button>
       </nav>
-      {masAbierto && (
-        <div className="fixed inset-0 z-50 md:hidden" onClick={() => setMasAbierto(false)}>
-          <div className="scrim absolute inset-0" />
-          <div
-            className="float absolute inset-x-2"
-            style={{ bottom: 'calc(72px + env(safe-area-inset-bottom))', padding: 8, display: 'flex', flexDirection: 'column', gap: 2 }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            {enlace('lcon', '/con-web', 'globe', 'Llamar · Con web', menu?.llamarConWeb)}
-            {enlace('tcon', '/tickets', 'kanban', 'Tickets · Con web', menu?.ticketsConWeb)}
-            {enlace('cer', '/tickets/cerrados', 'archive', 'Cerrados')}
-            {enlace('web', '/webs-mejorables', 'wrench', 'Webs a mejorar', menu?.websMejorar)}
-            <div className="sep" style={{ margin: '6px 0' }} />
-            <button type="button" className="nav" onClick={cambiarTema} style={{ background: 'none', border: 0, font: 'inherit', cursor: 'pointer' }}>
-              <Ic n={oscuro ? 'sun' : 'moon'} />
-              {oscuro ? 'Tema claro' : 'Tema oscuro'}
+      <HojaMas abierta={masAbierto} cerrar={cerrarMas}>
+        <FilasApps app="crm" aviso={avisoClientes} />
+        {masEnlace('lcon', '/con-web', 'globe', 'Llamar · Con web', menu?.llamarConWeb)}
+        {masEnlace('tcon', '/tickets', 'kanban', 'Tickets · Con web', menu?.ticketsConWeb)}
+        {masEnlace('cer', '/tickets/cerrados', 'archive', 'Cerrados')}
+        {masEnlace('web', '/webs-mejorables', 'wrench', 'Webs a mejorar', menu?.websMejorar)}
+        <button type="button" className="nav" onClick={() => { setMasAbierto(false); buscar() }} style={{ height: 44, fontSize: 15, background: 'none', border: 0, font: 'inherit', cursor: 'pointer' }}>
+          <Ic n="search" />
+          Buscar teléfono
+        </button>
+        <div style={{ display: 'flex', gap: 8, marginTop: 6 }}>
+          <button type="button" className="btn" onClick={cambiarTema} style={{ height: 44, flex: 1 }}>
+            <Ic n={oscuro ? 'sun' : 'moon'} t="s" />
+            {oscuro ? 'Tema claro' : 'Tema oscuro'}
+          </button>
+          <form action={salir} style={{ flex: 1, display: 'flex' }}>
+            <button type="submit" className="btn g" title={`Sesión: ${usuario}`} style={{ height: 44, flex: 1 }}>
+              <Ic n="logout" t="s" />
+              Salir
             </button>
-            <form action={salir}>
-              <button type="submit" className="nav" title={`Sesión: ${usuario}`} style={{ width: '100%', background: 'none', border: 0, font: 'inherit', cursor: 'pointer' }}>
-                <Ic n="logout" />
-                Salir
-              </button>
-            </form>
-          </div>
+          </form>
         </div>
-      )}
+      </HojaMas>
     </>
   )
 }

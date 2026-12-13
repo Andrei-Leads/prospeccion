@@ -54,3 +54,25 @@ export function nombrePlan(priceId: string | null | undefined, importe: number |
   }
   return recurrente ? 'Cuota mensual' : 'Pago único'
 }
+
+/**
+ * Enlace de inicio de sesión del portal de clientes de Stripe (Stripe →
+ * Configuración → Portal de clientes → «Enlace de inicio de sesión»,
+ * `https://billing.stripe.com/p/login/…`). Con él, el cliente cambia la
+ * tarjeta él solo. «Copiar enlace para cambiar tarjeta» (Resumen, Impagos)
+ * copia este enlace; mientras sea null, avisa de que falta configurarlo.
+ */
+export const ENLACE_PORTAL: string | null = null
+
+/**
+ * Mensaje de bienvenida para WhatsApp («Copiar mensaje de bienvenida»).
+ * Cámbialo aquí: `{negocio}` se sustituye por el nombre del cliente.
+ */
+export const MENSAJE_BIENVENIDA =
+  '¡Hola! Ya está todo listo: {negocio} ya es cliente de Andrei Leads. Gracias por confiar en nosotros. ' +
+  'En unos días te escribo para enseñarte la web y contarte los siguientes pasos. ' +
+  'Cualquier cosa que necesites, escríbeme por aquí. ¡Un saludo!'
+
+export function mensajeBienvenida(negocio: string): string {
+  return MENSAJE_BIENVENIDA.replaceAll('{negocio}', negocio.trim())
+}

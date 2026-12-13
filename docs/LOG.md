@@ -2,6 +2,15 @@
 
 > Lo relevante que cambia o se decide en Prospección, con fecha. Lo más nuevo, arriba. Cada sesión añade aquí sus cambios y decisiones; el estado actual resumido está en [`contexto.md`](contexto.md).
 
+## 13/12/2026
+
+- **Código — app «Clientes», fase 1 (frontend)** en la rama `claude/project-thread-m1zgqe`, sobre el backend ya hecho (`docs/clientes.md`). Diseño del canvas de Claude Design, filas «CLIENTES · …».
+  - Dos zonas aisladas con grupos de rutas: `src/app/(crm)/` (las páginas de siempre, mismas URL) y `src/app/(clientes)/` (`/clientes/…`), cada una con su `layout.tsx` (su barra lateral) y su `error.tsx` («Algo ha fallado en Clientes / en el CRM», con «Reintentar» y el enlace a la otra app). El layout raíz se queda con proveedores, avisos, buscador y login.
+  - Selector de apps arriba de la barra (opción 1A) en las dos apps y en la hoja «Más» del móvil. Cada app vuelve a su última página (en este navegador). **Atajos Alt+1 / Alt+2** (⌥1 / ⌥2 en Mac) en lugar de Ctrl/⌘+1/2, que Chrome reserva para las pestañas; no saltan con el foco en un campo de texto. Punto rojo: en el CRM, lo urgente de Clientes; en Clientes, lo vencido de «Hoy».
+  - Barra de Clientes (abierta, contraída y barra inferior del móvil) con contadores de `/api/clientes/menu` (nuevo). Pantallas de fase 2 y 3 provisionales («En construcción»).
+  - «Resumen» (`/clientes`): cifras, «Para hacer» (una acción por fila, lo rojo primero), MRR de 12 meses, últimos movimientos, salud de Stripe y primeros pasos sin clientes. «Marcar despublicada» por acción de servidor; «Copiar enlace para cambiar tarjeta» usa `ENLACE_PORTAL` de `src/lib/clientes/planes.ts` (**vacío: hay que poner el enlace del portal de clientes de Stripe**); el mensaje de bienvenida se edita en el mismo archivo.
+  - `consultas.ts`: `contadoresMenu()` devuelve también `activos`; en `paraHacer()`, el impago trae `intentos` y «Cancela pronto» el `leadKey` (para «Llamar» → ficha del lead).
+
 ## 12/12/2026
 
 - **Código — rediseño v2 implementado en la rama `claude/project-thread-tc5p8a`** (Ysst: «Implement everything in a new branch… then create a new deployment in vercel»; pasa a `main` solo cuando Ysst lo vea bien en la vista previa). Textos tal cual el canvas. Opciones elegidas por Claude, cambiables: «Hoy» 2A (lista) y brief 4A (siempre abierto).

@@ -164,11 +164,11 @@ export type Resumen = {
 
 /** Una fila de «Para hacer». */
 export type TareaHoy =
-  | { tipo: 'impago'; clienteId: number; nombre: string; importe: number | null; desde: string | null; proximoReintento: string | null; telefono: string | null; email: string | null }
+  | { tipo: 'impago'; clienteId: number; nombre: string; importe: number | null; desde: string | null; proximoReintento: string | null; telefono: string | null; email: string | null; intentos: number }
   | { tipo: 'despublicar'; clienteId: number; nombre: string; webDominio: string | null; webUrl: string | null; desde: string }
   | { tipo: 'sin_asignar'; clienteId: number; nombre: string; email: string | null; telefono: string | null; importe: number | null; desde: string }
   | { tipo: 'factura'; cobroId: number; clienteId: number; nombre: string; concepto: string; importe: number; fecha: string; siguienteNumero: string }
-  | { tipo: 'cancela_pronto'; clienteId: number; nombre: string; cuota: number | null; cancelaAt: string; telefono: string | null }
+  | { tipo: 'cancela_pronto'; clienteId: number; nombre: string; cuota: number | null; cancelaAt: string; telefono: string | null; leadKey: string | null }
   | { tipo: 'bienvenida'; clienteId: number; nombre: string; planNombre: string | null; telefono: string | null; email: string | null; altaAt: string }
 
 export type ContadoresMenu = {
@@ -179,6 +179,8 @@ export type ContadoresMenu = {
   facturas: number
   /** Punto rojo del selector: impagos + sin asignar + webs por despublicar. */
   alerta: number
+  /** Clientes activos (activo + cancela + impago): contador de «Clientes». */
+  activos: number
 }
 
 export type FiltroClientes = {
@@ -573,8 +575,11 @@ export async function paraHacer(): Promise<TareaHoy[]> {
   const lm = livemodeVisible()
   const [impagos, webs, sinAsig, facturas, cancelan, altas] = await Promise.all([
     consulta<Fila>(
-      `SELECT id, nombre, cuota, impago_desde, proximo_reintento, telefono, email FROM public.clientes
-        WHERE livemode = $1 AND estado = 'impago' ORDER BY impago_desde NULLS LAST, id`,
+      `SELECT c.id, c.nombre, c.cuota, c.impago_desde, c.proximo_reintento, c.telefono, c.email,
+              (SELECT count(*) FROM public.cobros b WHERE b.cliente_id = c.id AND b.estado = 'fallido'
+                AND b.fecha >= coalesce(c.impago_desde, '-infinity')) AS intentos
+         FROM public.clientes c
+        WHERE c.livemode = $1 AND c.estado = 'impago' ORDER BY c.impago_desde NULLS LAST, c.id`,
       [lm],
     ),
     consulta<Fila>(
@@ -592,7 +597,7 @@ export async function paraHacer(): Promise<TareaHoy[]> {
     ),
     facturasPendientes(),
     consulta<Fila>(
-      `SELECT id, nombre, cuota, cancela_at, telefono FROM public.clientes
+      `SELECT id, nombre, cuota, cancela_at, telefono, lead_key FROM public.clientes
         WHERE livemode = $1 AND estado = 'cancela' AND cancela_at < now() + make_interval(days => $2)
         ORDER BY cancela_at, id`,
       [lm, DIAS_CANCELA_PRONTO],
@@ -615,6 +620,7 @@ export async function paraHacer(): Promise<TareaHoy[]> {
       proximoReintento: iso(f.proximo_reintento),
       telefono: txt(f.telefono),
       email: txt(f.email),
+      intentos: Number(f.intentos),
     })),
     ...webs.map((f): TareaHoy => ({
       tipo: 'despublicar',
@@ -650,6 +656,7 @@ export async function paraHacer(): Promise<TareaHoy[]> {
       cuota: num(f.cuota),
       cancelaAt: iso(f.cancela_at)!,
       telefono: txt(f.telefono),
+      leadKey: txt(f.lead_key),
     })),
     ...altas.map((f): TareaHoy => ({
       tipo: 'bienvenida',
@@ -668,6 +675,7 @@ export async function contadoresMenu(): Promise<ContadoresMenu> {
     `SELECT count(*) FILTER (WHERE estado = 'impago') AS impagos,
             count(*) FILTER (WHERE asignacion = 'pendiente') AS sin_asignar,
             count(*) FILTER (WHERE web_estado = 'despublicar') AS webs,
+            count(*) FILTER (WHERE estado IN ('activo', 'cancela', 'impago')) AS activos,
             (SELECT count(*) FROM public.cobros b
               WHERE b.livemode = $1 AND b.estado = 'pagado' AND b.factura_id IS NULL) AS facturas
        FROM public.clientes WHERE livemode = $1`,
@@ -676,7 +684,7 @@ export async function contadoresMenu(): Promise<ContadoresMenu> {
   const impagos = Number(f.impagos)
   const sinAsignar = Number(f.sin_asignar)
   const webs = Number(f.webs)
-  return { impagos, sinAsignar, webs, facturas: Number(f.facturas), alerta: impagos + sinAsignar + webs }
+  return { impagos, sinAsignar, webs, facturas: Number(f.facturas), alerta: impagos + sinAsignar + webs, activos: Number(f.activos) }
 }
 
 export async function listaClientes(filtro: FiltroClientes = {}): Promise<ClienteFila[]> {

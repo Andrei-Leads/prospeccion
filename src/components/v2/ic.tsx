@@ -8,7 +8,8 @@ import {
   ChevronDown, ExternalLink, FileText, Globe, LayoutGrid, History, Sun as SunIcon, CalendarCheck,
   Columns3, Keyboard, ChevronLeft, Link, LogOut, Mail, Menu, Mic, Smartphone, Moon, MoreHorizontal,
   MessageSquare, PanelLeft, Pause, Pencil, Phone, MapPin, Plus, Activity, ChevronRight, Search,
-  Send, Sparkles, Star, User, Video, MessageCircle, Wrench, X, type LucideIcon,
+  Send, Sparkles, Star, User, Video, MessageCircle, Wrench, X, CreditCard, Euro, GlobeOff,
+  OctagonAlert, Plug, Receipt, RotateCw, SlidersHorizontal, ChevronsUpDown, Users, type LucideIcon,
 } from 'lucide-react'
 
 const ICONOS = {
@@ -21,6 +22,9 @@ const ICONOS = {
   phone: Phone, pin: MapPin, plus: Plus, pulse: Activity, right: ChevronRight, search: Search,
   send: Send, spark: Sparkles, star: Star, sun: SunIcon, user: User, video: Video,
   wa: MessageCircle, wrench: Wrench, x: X,
+  // App «Clientes» y selector de apps (13/12/2026, NOTAS del lienzo).
+  card: CreditCard, euro: Euro, globeoff: GlobeOff, octagon: OctagonAlert, plug: Plug,
+  receipt: Receipt, retry: RotateCw, sliders: SlidersHorizontal, updown: ChevronsUpDown, users: Users,
 } satisfies Record<string, LucideIcon>
 
 export type NombreIcono = keyof typeof ICONOS

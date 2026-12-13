@@ -2,7 +2,7 @@
 
 > Foto del estado del proyecto para el agente que trabaje aquí (local o en la nube). Se actualiza cuando cambia el contexto. El historial de cambios y decisiones está en [`LOG.md`](LOG.md).
 >
-> Última actualización: 12/12/2026.
+> Última actualización: 13/12/2026.
 
 ## Negocio y objetivo
 
@@ -56,6 +56,10 @@ Sin grabación en la app (se probó y se quitó). Ysst pega el lead en un chat d
 ## Rediseño v2 (12/12/2026, en rama, sin pasar a `main`)
 
 Rama `claude/project-thread-tc5p8a`: diseño del canvas https://claude.ai/artifact/N59P1qCk1NnUirgX7ET2up. «Hoy» en `/`, cola en `/llamar`, tickets Sin web (`tickets.pipeline = 'sin_web'`, etapas Interesado → Videollamada agendada → Demo lista → Videollamada hecha → Oferta enviada → Seguimiento → Cliente / Perdido / En pausa), brief por lead (tabla `briefs`, skill `/resumir-lead`) y «Números» (`/numeros`). Las migraciones `crm_v2`, `briefs` y `motivo_no_responde` ya están aplicadas en Supabase (producción incluida): solo añaden. Detalle en el LOG del 12/12/2026.
+
+## App «Clientes» (13/12/2026, en rama)
+
+Rama `claude/project-thread-m1zgqe`. Especificación en [`clientes.md`](clientes.md). Backend hecho (migración `20261213100000_clientes.sql`, webhook de Stripe, `src/lib/clientes/`). Frontend fase 1 hecho: grupos `(crm)` y `(clientes)`, selector de apps (Alt+1 / Alt+2), barra de Clientes, «Resumen» y pantalla de error; el resto de pantallas de Clientes son provisionales. Falta poner `ENLACE_PORTAL` (portal de clientes de Stripe) en `src/lib/clientes/planes.ts`.
 
 ## Diseño de la app
 
