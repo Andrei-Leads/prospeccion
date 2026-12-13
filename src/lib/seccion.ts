@@ -30,6 +30,18 @@ export const seccionUrl = (s: Seccion): string | null => (s === 'con_web' ? 'con
 /** La pantalla de la lista de cada sección. */
 export const baseLista = (s: Seccion): string => (s === 'con_web' ? '/con-web' : '/llamar')
 
+/**
+ * Lista Robinson (13/12/2026): solo sale quien tiene una consulta de su
+ * teléfono actual que dice que NO figura. Los que figuran y los que nunca se
+ * consultaron (p. ej. recién scrapeados) no salen en ninguna lista, ni en
+ * «siguiente», ni en los contadores del menú. Una consulta de más de 30 días
+ * NO lo saca (decisión de Ysst): la ficha avisa. Se consultan con
+ * `scripts/robinson.ts` (docs/robinson.md); tabla y vista en la migración
+ * `20261213000000_robinson.sql` (misma regla que `robinson_permite_llamar`).
+ */
+const ROBINSON_OK = `EXISTS (SELECT 1 FROM robinson_estado r
+                     WHERE r.lead_key = q.lead_key AND r.mismo_telefono AND NOT r.figura)`
+
 const FUENTE_CON_WEB = `(
   SELECT q.*, e.etapa, e.n_intentos, e.ultima, e.proxima, e.ultimo_resultado, e.proxima_accion,
          CASE WHEN e.proxima IS NOT NULL THEN 1 WHEN e.n_intentos = 0 THEN 2 ELSE 3 END AS prioridad
@@ -43,6 +55,7 @@ const FUENTE_CON_WEB = `(
      AND e.etapa NOT IN ('descartado', 'no_llamar')
      AND (e.proxima IS NULL OR e.proxima <= CURRENT_DATE)
      AND (e.n_intentos < 6 OR e.etapa NOT IN ('nuevo', 'en_cadencia'))
+     AND ${ROBINSON_OK}
 )`
 
 /**
@@ -56,6 +69,7 @@ const FUENTE_SIN_WEB = `(
   SELECT q.* FROM cola_llamadas q
    WHERE NOT EXISTS (SELECT 1 FROM webs_mejorables w WHERE w.lead_key = q.lead_key)
      AND NOT EXISTS (SELECT 1 FROM tickets t WHERE t.lead_key = q.lead_key AND t.abierto)
+     AND ${ROBINSON_OK}
 )`
 
 /** Lo que va detrás de `FROM` (ponle siempre un alias). */
