@@ -206,14 +206,18 @@ export type WebFila = {
   despublicadaAt: string | null
 }
 
-/** Webs de los clientes: «Despublicar» primero, luego publicadas, sin publicar y despublicadas. */
+/**
+ * Webs de los clientes: «Despublicar» primero, luego publicadas (las de clientes
+ * que cancelan o no pagan, arriba), sin publicar y despublicadas.
+ */
 export async function websClientes(): Promise<WebFila[]> {
   const filas = await consulta<Fila>(
     `SELECT * FROM public.clientes
       WHERE livemode = $1 AND asignacion <> 'pendiente' AND sustituido_por IS NULL
         AND (web_estado <> 'sin_publicar' OR web_dominio IS NOT NULL OR estado <> 'baja')
       ORDER BY CASE web_estado WHEN 'despublicar' THEN 0 WHEN 'publicada' THEN 1 WHEN 'sin_publicar' THEN 2 ELSE 3 END,
-               web_despublicar_desde NULLS LAST, alta_at DESC, id`,
+               web_despublicar_desde NULLS LAST,
+               CASE WHEN estado IN ('cancela', 'impago') THEN 0 ELSE 1 END, alta_at DESC, id`,
     [livemodeVisible()],
   )
   return filas.map((f) => ({

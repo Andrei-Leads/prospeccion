@@ -46,9 +46,9 @@ export default async function PaginaImpagos() {
                     <th scope="col" style={{ width: '12%' }}>Estado</th>
                     <th scope="col" style={{ width: '24%' }}>Negocio</th>
                     <th scope="col" className="num" style={{ width: '9%' }}>Cuota</th>
-                    <th scope="col" style={{ width: '17%' }}>Falló</th>
+                    <th scope="col" style={{ width: '14%' }}>Falló</th>
                     <th scope="col" className="num" style={{ width: '11%' }}>Reintento</th>
-                    <th scope="col" style={{ width: '27%' }}><span className="sr-only">Acción</span></th>
+                    <th scope="col" style={{ width: '30%' }}><span className="sr-only">Acción</span></th>
                   </tr>
                 </thead>
                 <tbody>

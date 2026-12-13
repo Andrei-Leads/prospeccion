@@ -16,6 +16,7 @@ import { Ic } from '@/components/v2/ic'
 import { accionEmitirFactura } from '@/app/(clientes)/clientes/facturas/acciones'
 import { PLANTILLA_FACTURA } from '../cobros/comun'
 import { avisarCambio, copiar } from '../cobros/cliente'
+import { focoAlCerrar } from '../lista/piezas'
 
 export type DatoFactura = { k: string; v: string; mono?: boolean; aviso?: boolean }
 
@@ -116,7 +117,7 @@ export function Pendientes({ filas, cobroInicial }: { filas: FilaPendiente[]; co
       <Dialog.Root open={abierto != null} onOpenChange={(o) => !o && cerrar()}>
         <Dialog.Portal>
           <Dialog.Backdrop className="scrim dlg-scrim" />
-          <Dialog.Popup className="float dlg">
+          <Dialog.Popup finalFocus={focoAlCerrar} className="float dlg">
             {fila && <EmitirFactura key={fila.cobroId} fila={fila} onHecho={cerrar} />}
           </Dialog.Popup>
         </Dialog.Portal>

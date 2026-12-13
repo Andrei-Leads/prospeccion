@@ -4,6 +4,13 @@
 
 ## 13/12/2026
 
+- **Código — app «Clientes», repaso de calidad** (todas las pantallas a 1440 y 390, claro y oscuro, casos extremos y teclado):
+  - Los cobros de un cliente «Sin asignar» ya no salen en «Facturas pendientes» ni en su contador ni en «Para hacer» hasta vincularlos (en «Cobros» ya tenían «Vincular»; así está en el canvas).
+  - «Webs»: tras «Despublicar», primero las de clientes que cancelan o no pagan.
+  - Ficha del lead (CRM): `md:hidden` / `max-md:hidden` no podían con el `display` en línea; en escritorio salían la cabecera y la barra «Resultado» del móvil, y en el móvil la columna de resultado siempre abierta. Ahora con `!`.
+  - Diálogos de Clientes (añadir, factura, ficha): al cerrarlos, el foco vuelve al botón que los abrió.
+  - «Para hacer»: un nombre muy largo se corta con «…» en escritorio. «Impagos»: el botón ya no toca el borde. Ficha del cliente: «Dueño» en lugar de «Nombre», como en el canvas.
+
 - **Código — app «Clientes», fase 1 (frontend)** en la rama `claude/project-thread-m1zgqe`, sobre el backend ya hecho (`docs/clientes.md`). Diseño del canvas de Claude Design, filas «CLIENTES · …».
   - Dos zonas aisladas con grupos de rutas: `src/app/(crm)/` (las páginas de siempre, mismas URL) y `src/app/(clientes)/` (`/clientes/…`), cada una con su `layout.tsx` (su barra lateral) y su `error.tsx` («Algo ha fallado en Clientes / en el CRM», con «Reintentar» y el enlace a la otra app). El layout raíz se queda con proveedores, avisos, buscador y login.
   - Selector de apps arriba de la barra (opción 1A) en las dos apps y en la hoja «Más» del móvil. Cada app vuelve a su última página (en este navegador). **Atajos Alt+1 / Alt+2** (⌥1 / ⌥2 en Mac) en lugar de Ctrl/⌘+1/2, que Chrome reserva para las pestañas; no saltan con el foco en un campo de texto. Punto rojo: en el CRM, lo urgente de Clientes; en Clientes, lo vencido de «Hoy».

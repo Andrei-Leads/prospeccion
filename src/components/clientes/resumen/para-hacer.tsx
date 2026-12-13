@@ -93,7 +93,7 @@ function FilaTarea({ f }: { f: Fila }) {
       <div className="t">
         <span className="t2">{f.t}</span>
         <span className="sm-sep t2"> · </span>
-        <b className="ell" style={{ fontWeight: 600, maxWidth: '100%' }}>{f.n}</b>
+        <b className="ell" title={f.n} style={{ fontWeight: 600, maxWidth: '100%' }}>{f.n}</b>
         <span className="m">{f.m}</span>
       </div>
       {boton}

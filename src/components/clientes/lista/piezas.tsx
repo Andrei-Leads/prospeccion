@@ -103,6 +103,23 @@ export function SepMenu() {
 
 // ───────── Diálogo ─────────
 
+/**
+ * Último elemento enfocado fuera de un diálogo o menú. Los diálogos de estas
+ * pantallas se abren en modo controlado (desde un menú «⋯», una URL o una
+ * fila), sin `Dialog.Trigger`: al cerrarlos, el foco vuelve aquí y no se pierde
+ * en el `<body>`. Al abrir desde un menú, es el botón «⋯» que lo abrió.
+ */
+let ultimoFoco: HTMLElement | null = null
+if (typeof document !== 'undefined') {
+  document.addEventListener('focusin', (e) => {
+    const el = e.target as HTMLElement
+    if (!el.closest('[role="dialog"],[role="alertdialog"],[role="menu"]')) ultimoFoco = el
+  })
+}
+export function focoAlCerrar(): HTMLElement | null {
+  return ultimoFoco?.isConnected ? ultimoFoco : null
+}
+
 export function Dialogo({
   abierto,
   onCerrar,
@@ -124,7 +141,7 @@ export function Dialogo({
     <Dialog.Root open={abierto} onOpenChange={(a) => !a && onCerrar()}>
       <Dialog.Portal>
         <Dialog.Backdrop className="app scrim cl-scrim" />
-        <Dialog.Popup className="app float cl-dlg" style={ancho ? { width: `min(${ancho}px, calc(100vw - 24px))` } : undefined}>
+        <Dialog.Popup finalFocus={focoAlCerrar} className="app float cl-dlg" style={ancho ? { width: `min(${ancho}px, calc(100vw - 24px))` } : undefined}>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: 10 }}>
             <Dialog.Title style={{ fontSize: 18, fontWeight: 600, margin: 0 }}>{titulo}</Dialog.Title>
             {etiqueta}

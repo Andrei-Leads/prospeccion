@@ -412,7 +412,7 @@ function Historial({ c }: { c: ClienteDetalle }) {
 
 function Contacto({ c, telefono, llamar, wa }: { c: ClienteDetalle; telefono: string | null; llamar: string | null; wa: string | null }) {
   const filas: { k: string; v: string | null; copiar?: string; mono?: boolean; falta?: string }[] = [
-    { k: 'Nombre', v: c.contactoNombre },
+    { k: 'Dueño', v: c.contactoNombre },
     { k: 'Teléfono', v: telefonoVisible(telefono), copiar: telefono ? telefonoParaCopiar(telefono) : undefined, mono: true },
     { k: 'Email', v: c.email, copiar: c.email ?? undefined, mono: true },
     { k: 'Dirección', v: c.direccion },

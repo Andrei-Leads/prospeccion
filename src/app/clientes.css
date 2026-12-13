@@ -52,6 +52,11 @@
   .todo .t { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; min-width: 0; font-size: 14px; }
   .todo .m { font: 12px var(--font-geist-mono), ui-monospace, monospace; color: var(--f-tenue); }
   .todo .sm-sep { display: none; }
+  /* Escritorio: una sola línea; un nombre muy largo se corta con «…» (como en las tablas). */
+  @media (min-width: 768px) {
+    .todo .t { flex-wrap: nowrap; }
+    .todo .t > span { flex-shrink: 0; white-space: nowrap; }
+  }
   /* Móvil (lienzo Movil): texto arriba, la acción a todo el ancho debajo. */
   @media (max-width: 767px) {
     .todo { grid-template-columns: 8px minmax(0, 1fr); gap: 8px 10px; padding: 12px 14px; align-items: baseline; }

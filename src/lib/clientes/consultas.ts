@@ -678,8 +678,9 @@ export async function contadoresMenu(): Promise<ContadoresMenu> {
             count(*) FILTER (WHERE asignacion = 'pendiente') AS sin_asignar,
             count(*) FILTER (WHERE web_estado = 'despublicar') AS webs,
             count(*) FILTER (WHERE estado IN ('activo', 'cancela', 'impago') AND asignacion <> 'pendiente') AS activos,
-            (SELECT count(*) FROM public.cobros b
-              WHERE b.livemode = $1 AND b.estado = 'pagado' AND b.factura_id IS NULL) AS facturas
+            (SELECT count(*) FROM public.cobros b JOIN public.clientes cb ON cb.id = b.cliente_id
+              WHERE b.livemode = $1 AND b.estado = 'pagado' AND b.factura_id IS NULL
+                AND cb.asignacion <> 'pendiente') AS facturas
        FROM public.clientes WHERE livemode = $1`,
     [livemodeVisible()],
   )
@@ -941,14 +942,15 @@ export async function impagos(): Promise<Impago[]> {
 }
 
 /**
- * Cobros pagados sin factura, del más antiguo al más nuevo. `siguienteNumero`
+ * Cobros pagados sin factura, del más antiguo al más nuevo. Los de clientes
+ * «Sin asignar» no salen hasta vincularlos (como en «Cobros», que les pone «Vincular»). `siguienteNumero`
  * es el siguiente de la serie del año del cobro: hay que emitirlas en orden.
  */
 export async function facturasPendientes(): Promise<FacturaPendiente[]> {
   const lm = livemodeVisible()
   const filas = await consulta<Fila>(
     `${SELECT_COBRO.replace('SELECT b.*,', `SELECT b.*, extract(year from b.fecha AT TIME ZONE 'Europe/Madrid')::int AS anio,`)}
-      WHERE b.livemode = $1 AND b.estado = 'pagado' AND b.factura_id IS NULL
+      WHERE b.livemode = $1 AND b.estado = 'pagado' AND b.factura_id IS NULL AND c.asignacion <> 'pendiente'
       ORDER BY b.fecha, b.id`,
     [lm],
   )
