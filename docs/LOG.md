@@ -2,6 +2,15 @@
 
 > Lo relevante que cambia o se decide en Prospección, con fecha. Lo más nuevo, arriba. Cada sesión añade aquí sus cambios y decisiones; el estado actual resumido está en [`contexto.md`](contexto.md).
 
+## 13/12/2026
+
+- **Diseño — Prospección pasa a dos apps, «CRM» + «Clientes», en el mismo canvas** (Ysst: brief «Prospección becomes two apps… v1, 13 Dec 2026»; nada cambia aún en el código): https://claude.ai/artifact/N59P1qCk1NnUirgX7ET2up — 82 artboards, filas «CLIENTES · …» al final.
+  - Selector de apps en la sidebar: opción 1A (botón con menú, ⌘1/⌘2, punto rojo si la otra app tiene algo pendiente) en todas las pantallas del CRM, y 1B (raíl de 48 px) aparte.
+  - Clientes: sidebar (expandida, contraída), barra inferior del móvil y hoja «Más»; «Resumen» con datos, primera vez y los 3 estados de Stripe; lista (estados, filtro, menú de fila, móvil); página del cliente (Activo, Impago, Cancela, Baja con web por despublicar, Pago único, móvil); Cobros, Sin asignar (sugerencias + toast «Deshacer»), Impagos; Facturas (Pendientes, diálogo «Emitir factura» normal / aviso de número / sin NIF, Emitidas); Webs; Ajustes; «Añadir cliente»; pantalla de error; tema claro; hoja de componentes.
+  - Cambios en el CRM (solo los del §12): botón dividido «Copiar enlace de pago» en la ficha, chip «Cliente · Activo» y ticket cerrado con enlace a Clientes. El diálogo «¿Cerrar como cliente?» crea el cliente «Sin Stripe» y la cuota pasa a 19 €.
+  - Datos ficticios del §13 (MRR 114,00 €, 38,00 € en riesgo, 214,00 € en 7 cobros, facturas «2026-61» / «2026-62»).
+  - A revisar: en el §13 Navarro, Roig, Mora y Belda son clientes, pero en los artboards del CRM v2 siguen como leads en etapas anteriores; Puchades está en Picassent (en el CRM, Benetússer); los contadores de la sidebar son fijos.
+
 ## 12/12/2026
 
 - **Diseño — prototipo del rediseño v2 en un canvas de Claude Design** (Ysst: brief «Prospección CRM, new design (v2)»; nada cambia aún en el código): https://claude.ai/artifact/N59P1qCk1NnUirgX7ET2up
