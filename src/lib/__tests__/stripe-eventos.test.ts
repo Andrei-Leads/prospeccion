@@ -1,0 +1,175 @@
+/**
+ * Pruebas del intérprete de eventos de Stripe (`clientes/stripe-eventos.ts`):
+ * cada tipo de evento, con las dos formas de la API (antigua y 2025+).
+ */
+
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { claveTelefono, EventoInvalido, interpretar } from '../clientes/stripe-eventos.ts'
+import { ALTA_200, CUOTA_19, ENLACE_ESTANDAR, T0, evento, factura, sesion, suscripcion, type Forma } from './stripe-fixtures.ts'
+
+const iso = (s: number) => new Date(s * 1000).toISOString()
+const FIN = T0 + 31 * 86400
+const FORMAS: Forma[] = ['vieja', 'nueva']
+
+test('checkout de suscripción con referencia del lead', () => {
+  const ev = interpretar(
+    evento('evt_1', 'checkout.session.completed', sesion({
+      id: 'cs_1', mode: 'subscription', customer: 'cus_1', subscription: 'sub_1', ref: 'lead_abc-1',
+      nombre: 'Fontanería Pepe', email: 'pepe@ejemplo.es', telefono: '+34 635 48 90 12', total: 21900, enlace: ENLACE_ESTANDAR,
+    })),
+  )
+  assert.equal(ev.id, 'evt_1')
+  assert.equal(ev.livemode, false)
+  assert.equal(ev.creado, iso(T0))
+  assert.deepEqual(ev.accion, {
+    tipo: 'checkout',
+    modo: 'subscription',
+    sesionId: 'cs_1',
+    clienteStripe: 'cus_1',
+    suscripcion: 'sub_1',
+    factura: null,
+    enlacePago: ENLACE_ESTANDAR,
+    referencia: 'lead_abc-1',
+    contacto: {
+      nombre: 'Fontanería Pepe',
+      email: 'pepe@ejemplo.es',
+      telefono: '+34 635 48 90 12',
+      nif: 'B12345678',
+      direccion: 'Carrer Major 1, 46440 Almussafes, Valencia, ES',
+    },
+    importe: 219,
+    pagado: true,
+    fecha: iso(T0),
+  })
+})
+
+test('checkout de pago único sin cliente de Stripe; referencia rara se descarta; campos expandidos', () => {
+  const s = sesion({ id: 'cs_2', mode: 'payment', total: 10000, ref: 'no vale!' }) as Record<string, unknown>
+  s.payment_link = { id: 'plink_x', object: 'payment_link' }
+  const a = interpretar(evento('evt_2', 'checkout.session.completed', s)).accion
+  assert.equal(a.tipo, 'checkout')
+  if (a.tipo !== 'checkout') return
+  assert.equal(a.modo, 'payment')
+  assert.equal(a.clienteStripe, null)
+  assert.equal(a.referencia, null)
+  assert.equal(a.enlacePago, 'plink_x')
+  assert.equal(a.importe, 100)
+})
+
+test('checkout en modo setup → ignorar; sin pagar → pagado false', () => {
+  const s = sesion({ id: 'cs_3', mode: 'payment', total: 100 }) as Record<string, unknown>
+  s.mode = 'setup'
+  assert.equal(interpretar(evento('evt_3', 'checkout.session.completed', s)).accion.tipo, 'ignorar')
+  const a = interpretar(evento('evt_4', 'checkout.session.completed', sesion({ id: 'cs_4', mode: 'payment', total: 100, pagado: false }))).accion
+  assert.equal(a.tipo === 'checkout' && a.pagado, false)
+})
+
+for (const forma of FORMAS) {
+  test(`invoice.paid (${forma}): suscripción, cuota y fin de periodo de la línea recurrente`, () => {
+    const f = factura(forma, {
+      id: 'in_1', customer: 'cus_1', subscription: 'sub_1', nombre: 'Pepe', email: 'pepe@ejemplo.es',
+      lineas: [
+        { price: ALTA_200, amount: 20000, recurrente: false },
+        { price: CUOTA_19, amount: 1900, recurrente: true, fin: FIN },
+      ],
+    })
+    const a = interpretar(evento('evt_10', 'invoice.paid', f)).accion
+    assert.equal(a.tipo, 'factura_pagada')
+    if (a.tipo !== 'factura_pagada') return
+    assert.equal(a.factura, 'in_1')
+    assert.equal(a.clienteStripe, 'cus_1')
+    assert.equal(a.suscripcion, 'sub_1')
+    assert.equal(a.importe, 219)
+    assert.equal(a.priceId, CUOTA_19)
+    assert.equal(a.cuota, 19)
+    assert.equal(a.periodoFin, iso(FIN))
+    assert.equal(a.concepto, 'Diseño y puesta en marcha + Web + mantenimiento')
+    assert.equal(a.contacto.email, 'pepe@ejemplo.es')
+    assert.deepEqual(a.lineas.map((l) => l.recurrente), [false, true])
+  })
+
+  test(`invoice.paid (${forma}) sin suscripción: pago suelto`, () => {
+    const f = factura(forma, { id: 'in_2', customer: 'cus_2', subscription: null, lineas: [{ price: 'price_x', amount: 10000, recurrente: false }] })
+    const a = interpretar(evento('evt_11', 'invoice.paid', f)).accion
+    assert.equal(a.tipo === 'factura_pagada' && a.suscripcion, null)
+    assert.equal(a.tipo === 'factura_pagada' && a.cuota, null)
+    assert.equal(a.tipo === 'factura_pagada' && a.concepto, 'Pago único de 100,00 €')
+  })
+
+  test(`invoice.payment_failed (${forma}): intento y próximo reintento`, () => {
+    const f = factura(forma, {
+      id: 'in_3', customer: 'cus_1', subscription: 'sub_1', pagada: false, intento: 2, reintento: T0 + 3 * 86400,
+      lineas: [{ price: CUOTA_19, amount: 1900, recurrente: true, fin: FIN }],
+    })
+    const a = interpretar(evento('evt_12', 'invoice.payment_failed', f)).accion
+    assert.deepEqual(
+      a.tipo === 'factura_fallida' && [a.factura, a.suscripcion, a.importe, a.intento, a.proximoReintento, a.concepto],
+      ['in_3', 'sub_1', 19, 2, iso(T0 + 3 * 86400), 'Web + mantenimiento'],
+    )
+  })
+
+  test(`customer.subscription.updated (${forma}): cancelación al final del periodo`, () => {
+    const s = suscripcion(forma, { id: 'sub_1', customer: 'cus_1', status: 'active', fin: FIN, cancelaAlFinal: true })
+    const a = interpretar(evento('evt_13', 'customer.subscription.updated', s)).accion
+    assert.deepEqual(a, {
+      tipo: 'suscripcion',
+      suscripcion: 'sub_1',
+      clienteStripe: 'cus_1',
+      estadoStripe: 'active',
+      cancelaAlFinal: true,
+      cancelaAt: null,
+      periodoFin: iso(FIN),
+      priceId: CUOTA_19,
+      cuota: 19,
+      fecha: iso(T0),
+    })
+  })
+
+  test(`customer.subscription.updated (${forma}): past_due, cancel_at y precio anual`, () => {
+    const s = suscripcion(forma, { id: 'sub_1', customer: 'cus_1', status: 'past_due', fin: FIN, cancelaAt: FIN + 86400 })
+    ;(s.items.data[0].price as Record<string, unknown>).recurring = { interval: 'year', interval_count: 1 }
+    ;(s.items.data[0].price as Record<string, unknown>).unit_amount = 22800
+    const a = interpretar(evento('evt_14', 'customer.subscription.updated', s)).accion
+    assert.equal(a.tipo === 'suscripcion' && a.estadoStripe, 'past_due')
+    assert.equal(a.tipo === 'suscripcion' && a.cancelaAt, iso(FIN + 86400))
+    assert.equal(a.tipo === 'suscripcion' && a.cuota, 19)
+  })
+
+  test(`customer.subscription.deleted (${forma}) y updated con status canceled → baja`, () => {
+    const s = suscripcion(forma, { id: 'sub_1', customer: { id: 'cus_1' } as unknown as string, status: 'canceled', fin: FIN, endedAt: T0 + 60 })
+    for (const tipo of ['customer.subscription.deleted', 'customer.subscription.updated']) {
+      assert.deepEqual(interpretar(evento('evt_15', tipo, s)).accion, {
+        tipo: 'suscripcion_borrada',
+        suscripcion: 'sub_1',
+        clienteStripe: 'cus_1',
+        fecha: iso(T0 + 60),
+      })
+    }
+  })
+}
+
+test('eventos que no usamos → ignorar', () => {
+  const a = interpretar(evento('evt_20', 'customer.created', { id: 'cus_1', object: 'customer' })).accion
+  assert.equal(a.tipo, 'ignorar')
+})
+
+test('lo que no es un evento → EventoInvalido', () => {
+  assert.throws(() => interpretar(null), EventoInvalido)
+  assert.throws(() => interpretar({ object: 'invoice' }), EventoInvalido)
+  assert.throws(() => interpretar({ ...evento('evt_x', 'invoice.paid', {}), id: 'nope' }), EventoInvalido)
+  const sinLivemode = evento('evt_x', 'customer.created', {}) as Record<string, unknown>
+  delete sinLivemode.livemode
+  assert.throws(() => interpretar(sinLivemode), EventoInvalido)
+  // Evento conocido sin el id imprescindible.
+  assert.throws(() => interpretar(evento('evt_x', 'invoice.paid', { object: 'invoice', customer: 'cus_1' })), /Falta el id de la factura/)
+})
+
+test('claveTelefono: la forma de leads.phone_normalizado', () => {
+  assert.equal(claveTelefono('+34 635 48 90 12'), '34635489012')
+  assert.equal(claveTelefono('635489012'), '34635489012')
+  assert.equal(claveTelefono('0034635489012'), '34635489012')
+  assert.equal(claveTelefono('+44 7399 532533'), '447399532533')
+  assert.equal(claveTelefono('63548'), null)
+  assert.equal(claveTelefono(null), null)
+})
