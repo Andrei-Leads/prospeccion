@@ -2,7 +2,7 @@
 
 > Foto del estado del proyecto para el agente que trabaje aquí (local o en la nube). Se actualiza cuando cambia el contexto. El historial de cambios y decisiones está en [`LOG.md`](LOG.md).
 >
-> Última actualización: 12/12/2026.
+> Última actualización: 13/12/2026.
 
 ## Negocio y objetivo
 
@@ -14,6 +14,7 @@
 - **En línea:** Vercel + Supabase, proyecto `drhqambskwkogfgnntiq` (región UE). Login con Supabase Auth (`src/proxy.ts` + `/login`).
 - **Conexión a la base:** `src/lib/db.ts` usa `SUPABASE_DB_URL_TRANSACTION` y, si falta, el `POSTGRES_URL` que crea la integración Vercel–Supabase (commit `b951461`).
 - **Datos clave:** las llamadas se guardan en `public.interacciones`; la marca «web mejorable», en `public.webs_mejorables`. Desde el 9/12/2026, un lead marcado «web mejorable» sale de la cola sin web (lista y «siguiente»), y con el orden «Ahora mismo» (abiertos primero) las flechas de la ficha saltan los que no están abiertos.
+- **Lista Robinson (13/12/2026):** Andrei Leads está adherida como empresa. Cada consulta de teléfono se guarda en `robinson_consultas` (con la firma de Adigital como prueba). En las listas de llamadas solo salen los leads consultados que **no** figuran; los que figuran y los nunca consultados no salen, y una consulta de más de 30 días solo da un aviso en la ficha. Se consulta con `npm run robinson -- --aplicar` en el PC: la primera vez, toda la base; después, como último paso de cada scraping. SOP: [`robinson.md`](robinson.md).
 - **Esquema:** solo con migraciones versionadas en `supabase/migrations/`, y con el OK de Ysst.
 - **Sesiones en la nube:** no pueden conectar por TCP a Postgres (solo HTTPS). Desde la nube se escribe código; las pruebas con datos se hacen en el PC de Ysst o en Vercel. El conector de Supabase de claude.ai (`execute_sql`, `apply_migration`, `list_tables`) sí funciona.
 - **Tema:** claro u oscuro según el dispositivo, con botón sol/luna junto a «Salir» (3/12/2026). Colores solo como tokens de `src/app/globals.css` (bloque oscuro en `@theme` y claro en `.light`); nada de hexadecimales en los componentes.
