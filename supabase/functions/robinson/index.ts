@@ -32,6 +32,7 @@ const normalizarTelefono = (v: string) => {
 }
 const hashTelefono = (v: string) => sha256('04' + normalizarTelefono(v))
 
+let ultimaCanonica = ''
 function firmar(url: string, cuerpo: string, key: string, secret: string) {
   const u = new URL(url)
   const fecha = new Date().toISOString().replace(/[-:]/g, '').substring(0, 15) + 'Z'
@@ -43,6 +44,7 @@ function firmar(url: string, cuerpo: string, key: string, secret: string) {
     '&X-Amz-Date=' + fecha +
     '&X-Amz-SignedHeaders=host'
   const canonica = ['POST', u.pathname, query, `host:${u.host}\n`, 'host', sha256(cuerpo)].join('\n')
+  ultimaCanonica = canonica
   const aFirmar = ['AWS4-HMAC-SHA256', fecha, ambito, sha256(canonica)].join('\n')
   let k: Uint8Array = hmac('AWS4' + secret, dia)
   k = hmac(k, REGION)
@@ -63,7 +65,7 @@ async function consultar(valores: string[], key: string, secret: string) {
     if (res.ok || ![429, 500, 502, 503].includes(res.status)) break
     await new Promise((r) => setTimeout(r, 10000))
   }
-  if (!res!.ok) throw new Error(`api ${res!.status}: ${texto.slice(0, 300)}`)
+  if (!res!.ok) throw new Error(`api ${res!.status}: ${texto.slice(0, 1500)} || nuestra canónica: ${ultimaCanonica}`)
   const datos = JSON.parse(texto)
   const fecha = new Date().toISOString()
   return new Map(
@@ -83,8 +85,8 @@ Deno.serve(async (req) => {
   const ensayo = p.ensayo === true
   const limite = Math.min(Math.max(Number(p.limite ?? 1200) || 0, 0), 3000)
   const renovar = Math.min(Math.max(Number(p.renovar ?? 0) || 0, 0), 3000)
-  const key = Deno.env.get('ROBINSON_API_KEY')
-  const secret = Deno.env.get('ROBINSON_API_SECRET')
+  const key = Deno.env.get('ROBINSON_API_KEY')?.trim()
+  const secret = Deno.env.get('ROBINSON_API_SECRET')?.trim()
   const cupo = Number(Deno.env.get('ROBINSON_CUPO_ANUAL') ?? 30000)
 
   const sql = postgres(Deno.env.get('SUPABASE_DB_URL')!, { prepare: false, max: 1 })
