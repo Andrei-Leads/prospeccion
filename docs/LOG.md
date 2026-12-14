@@ -2,6 +2,11 @@
 
 > Lo relevante que cambia o se decide en Prospección, con fecha. Lo más nuevo, arriba. Cada sesión añade aquí sus cambios y decisiones; el estado actual resumido está en [`contexto.md`](contexto.md).
 
+## 14/12/2026
+
+- **Cambio — Robinson desde la nube** (Ysst: «If you can do it from the web, we'll keep doing it like this»): Edge Function `robinson` desplegada en Supabase (`supabase/functions/robinson/index.ts`, `verify_jwt`, idempotente). Claves en los secretos de Edge Functions. Ensayo probado: 3.489 teléfonos por consultar, cupo 0/30.000. `tsconfig` y ESLint ignoran `supabase/functions` (es Deno).
+  - Nota: la PR #20 se fusionó en la rama de la #19 cuando esta ya estaba en `main`, así que el código de Robinson no llegó a `main`; va en una PR nueva (rama `claude/project-thread-av91aj`, rehecha desde `main`).
+
 ## 13/12/2026
 
 - **Cambio — Lista Robinson para las llamadas** (Ysst: ya adherido a la Lista Robinson como empresa; quiere comprobar todos los leads, que los que figuren no salgan en la app ni se puedan llamar, y que cada scraping nuevo lo tenga en cuenta, con SOP). Rama `claude/project-thread-av91aj`, montada sobre la del rediseño v2 (`claude/project-thread-tc5p8a`, PR 19) porque toca los mismos archivos.

@@ -37,7 +37,7 @@ La Lista Robinson es una lista de personas que han dicho «no me llaméis para v
 3. **Migración** `20261213000000_robinson.sql` aplicada en Supabase (solo añade; hecho el 13/12/2026).
 4. **Primera comprobación de todos los leads** (siguiente apartado). Hasta entonces, **no se despliega** el código que filtra: sin consultas, las listas saldrían vacías.
 
-## Comprobar los leads (primera vez y después de cada scraping)
+## Desde el PC: `npm run robinson` (alternativa)
 
 Desde la raíz del repo `prospeccion`, en tu PC (ahí la base funciona; las sesiones en la nube no llegan a Postgres):
 
@@ -58,6 +58,23 @@ Desde la raíz del repo `prospeccion`, en tu PC (ahí la base funciona; las sesi
 
 - **Primera vez (13/12/2026):** ~3.500 leads con teléfono, unos 60 envíos a la API, el 12 % del cupo anual.
 - **Cada sesión de scraping:** el último paso, después de que los leads nuevos estén en Supabase, es `npm run robinson -- --aplicar`. Solo consulta lo que nunca se consultó (y los leads a los que les cambió el teléfono). Si se olvida, no pasa nada grave: los leads sin consultar no salen en las listas.
+
+## Desde la nube: Edge Function `robinson` (14/12/2026, la forma habitual)
+
+Ysst prefiere que lo haga Claude desde la nube. Las sesiones en la nube no llegan a Postgres por TCP, así que la consulta la hace una **Edge Function de Supabase** (`supabase/functions/robinson/index.ts`): la misma selección, el mismo hash y el mismo tope de cupo que `scripts/robinson.ts`, y escribe en `robinson_consultas` desde dentro de Supabase.
+
+- **Claves:** en Supabase → Edge Functions → Secrets (`ROBINSON_API_KEY`, `ROBINSON_API_SECRET`). No en el entorno de la nube.
+- **Lanzarla** (Claude, desde la sesión), con la clave anon del proyecto (`get_publishable_keys`):
+
+  ```bash
+  curl -sS -X POST https://drhqambskwkogfgnntiq.supabase.co/functions/v1/robinson \
+    -H "Authorization: Bearer <anon>" -H 'Content-Type: application/json' \
+    -d '{"ensayo": true}'      # o {"limite": 1} para probar, {"limite": 1200} de verdad, {"renovar": 300}
+  ```
+
+  Responde con `nuevos_sin_consultar`, `consultados`, `figuran` y `quedan`. Repite hasta `quedan: 0` (hasta 1.200 por llamada, para no pasar del tiempo máximo de la función).
+- **Es idempotente:** solo consulta lo no consultado, así que lanzarla de más no gasta cupo. Por eso basta la clave anon.
+- **Después de cada scraping:** Ysst dice «comprueba Robinson» en un thread y Claude la lanza.
 
 ## Renovar consultas caducadas (opcional)
 
