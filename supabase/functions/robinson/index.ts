@@ -111,6 +111,7 @@ Deno.serve(async (req) => {
            WHERE l.phone_normalizado ~ '^[0-9]{9,15}$'
              AND NOT r.vigente AND r.consultado_at <= now() - interval '30 days'
              AND NOT COALESCE(l.no_llamar, false)
+             AND NOT EXISTS (SELECT 1 FROM public.robinson_consultas c WHERE c.lead_key = l.lead_key AND c.figura)
              AND e.etapa NOT IN ('descartado', 'no_llamar')
            ORDER BY (e.proxima IS NOT NULL) DESC, e.proxima, l.puntuacion DESC NULLS LAST, l.lead_key
            LIMIT ${renovar}`

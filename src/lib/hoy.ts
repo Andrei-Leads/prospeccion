@@ -69,7 +69,7 @@ export async function cargarHoy(): Promise<Hoy> {
           AND e.etapa NOT IN ('descartado', 'no_llamar')
           AND NOT EXISTS (SELECT 1 FROM tickets t WHERE t.lead_key = e.lead_key AND t.abierto)
           -- Robinson: los que figuran no salen ni con compromiso (docs/robinson.md).
-          AND NOT EXISTS (SELECT 1 FROM robinson_estado r WHERE r.lead_key = e.lead_key AND r.figura)`,
+          AND NOT EXISTS (SELECT 1 FROM robinson_consultas c WHERE c.lead_key = e.lead_key AND c.figura)`,
       [limite],
     ),
     consulta<Fila>(
