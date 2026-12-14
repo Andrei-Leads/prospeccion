@@ -102,7 +102,10 @@ function aUltimoEvento(f: FilaCruda | null | undefined): FilaTablero['ultimoEven
  */
 const SELECT_FILA = `
   SELECT t.*,
-         l.title, l.nicho, COALESCE(l.ciudad_real, l.ciudad) AS ciudad, l.website, l.phone,
+         l.title, l.nicho, COALESCE(l.ciudad_real, l.ciudad) AS ciudad, l.website,
+         -- Robinson (14/12/2026): sin teléfono, no hay botón de llamar.
+         CASE WHEN EXISTS (SELECT 1 FROM robinson_consultas c WHERE c.lead_key = l.lead_key AND c.figura)
+              THEN NULL ELSE l.phone END AS phone,
          l.review_count, l.review_rating,
          (SELECT to_jsonb(c) FROM tareas_claude c
            WHERE c.ticket_id = t.id ORDER BY c.id DESC LIMIT 1) AS tarea,

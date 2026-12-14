@@ -6,6 +6,7 @@
 
 - **Cambio — Robinson desde la nube** (Ysst: «If you can do it from the web, we'll keep doing it like this»): Edge Function `robinson` desplegada en Supabase (`supabase/functions/robinson/index.ts`, `verify_jwt`, idempotente). Claves en los secretos de Edge Functions. Ensayo probado: 3.489 teléfonos por consultar, cupo 0/30.000. `tsconfig` y ESLint ignoran `supabase/functions` (es Deno).
   - **Primera comprobación hecha (14/12/2026, 16:50):** 3.489 teléfonos consultados (todos con firma de Adigital), **363 figuran en Robinson** (10,4 %): 77 sin web y 286 con web. 9 de ellos ya se habían llamado antes; ninguno tiene ticket abierto. Cupo usado: 3.489 de 30.000. La primera prueba falló por el secreto mal copiado en Supabase (firma 403); Ysst lo corrigió.
+  - **«Una vez en Robinson, nunca más»** (Ysst: «no quiero poder llamarlos»): las listas, «Hoy» y la ficha miran si el lead ha figurado **alguna vez** (no solo la última consulta); los tickets (Con web y Sin web) no traen el teléfono de esos leads, así que no hay botón de llamar; `--renovar` no los vuelve a consultar. Comprobado en la base: la cola sin web pasa de 644 a 582 (62 en Robinson) y ninguno de los 363 pasa el filtro.
   - Nota: la PR #20 se fusionó en la rama de la #19 cuando esta ya estaba en `main`, así que el código de Robinson no llegó a `main`; va en una PR nueva (rama `claude/project-thread-av91aj`, rehecha desde `main`).
 
 ## 13/12/2026

@@ -16,7 +16,7 @@ La Lista Robinson es una lista de personas que han dicho «no me llaméis para v
   |---|---|---|
   | Consultado, **no figura**, menos de 30 días | Sí | Normal |
   | Consultado, no figura, **más de 30 días** (caducado) | Sí (decisión de Ysst, 13/12/2026) | Aviso «Robinson caducado» |
-  | **Figura** en Robinson | **No** (tampoco en «Hoy») | Sin botón de llamar: «En la Lista Robinson» |
+  | **Figura** en Robinson (o ha figurado **alguna vez**) | **Nunca** (tampoco en «Hoy»; en los tickets no se ve el teléfono) | Sin botón de llamar: «En la Lista Robinson» |
   | **Nunca consultado** (p. ej. recién scrapeado) | **No** | Aviso «Robinson sin consultar» |
 
 - `no_llamar` **no se toca**: es para siempre (lo pidió el negocio). Robinson puede cambiar (la persona se apunta o se borra), por eso va aparte.
@@ -94,7 +94,7 @@ Renueva hasta 300 caducados: primero los que tienen compromiso (próxima fecha),
 
 ## Si un lead figura en Robinson
 
-- No se le llama. Desaparece de las listas solo; no hay que hacer nada.
+- No se le llama **nunca más** (Ysst, 14/12/2026): aunque una consulta posterior diga que ya no figura o cambie de teléfono, sigue fuera. Desaparece de las listas solo; no hay que hacer nada. `--renovar` no gasta cupo en ellos.
 - Si **él** te pide que le llames o te escribe (consentimiento), es otra cosa: queda apuntado en su ticket o en `interacciones` y puedes contestarle.
 - No se le manda email en frío sin mirar su email aparte (canal 02, flujo de `/analizar-web`).
 

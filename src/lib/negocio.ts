@@ -118,7 +118,7 @@ const SELECT_NEGOCIO = `
          l.first_seen_at, l.last_seen_at,
          e.etapa, e.n_intentos, e.proxima, e.proxima_accion,
          e.ultimo_resultado, e.vencido,
-         r.figura AS robinson_figura, r.vigente AS robinson_vigente, r.consultado_at AS robinson_at
+         (r.figura OR EXISTS (SELECT 1 FROM robinson_consultas c WHERE c.lead_key = l.lead_key AND c.figura)) AS robinson_figura, r.vigente AS robinson_vigente, r.consultado_at AS robinson_at
     FROM leads l
     LEFT JOIN lead_estado e USING (lead_key)
     LEFT JOIN robinson_estado r USING (lead_key)

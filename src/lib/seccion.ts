@@ -31,7 +31,9 @@ export const seccionUrl = (s: Seccion): string | null => (s === 'con_web' ? 'con
 export const baseLista = (s: Seccion): string => (s === 'con_web' ? '/con-web' : '/llamar')
 
 /**
- * Lista Robinson (13/12/2026): solo sale quien tiene una consulta de su
+ * Lista Robinson (13/12/2026). Ysst, 14/12/2026: quien ha figurado ALGUNA vez
+ * no vuelve a salir nunca, aunque una consulta posterior diga que ya no figura
+ * o cambie de teléfono. Además, solo sale quien tiene una consulta de su
  * teléfono actual que dice que NO figura. Los que figuran y los que nunca se
  * consultaron (p. ej. recién scrapeados) no salen en ninguna lista, ni en
  * «siguiente», ni en los contadores del menú. Una consulta de más de 30 días
@@ -40,7 +42,8 @@ export const baseLista = (s: Seccion): string => (s === 'con_web' ? '/con-web' :
  * `20261213000000_robinson.sql` (misma regla que `robinson_permite_llamar`).
  */
 const ROBINSON_OK = `EXISTS (SELECT 1 FROM robinson_estado r
-                     WHERE r.lead_key = q.lead_key AND r.mismo_telefono AND NOT r.figura)`
+                     WHERE r.lead_key = q.lead_key AND r.mismo_telefono AND NOT r.figura)
+     AND NOT EXISTS (SELECT 1 FROM robinson_consultas c WHERE c.lead_key = q.lead_key AND c.figura)`
 
 const FUENTE_CON_WEB = `(
   SELECT q.*, e.etapa, e.n_intentos, e.ultima, e.proxima, e.ultimo_resultado, e.proxima_accion,
