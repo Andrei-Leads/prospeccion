@@ -2,6 +2,24 @@
 
 > Lo relevante que cambia o se decide en Prospección, con fecha. Lo más nuevo, arriba. Cada sesión añade aquí sus cambios y decisiones; el estado actual resumido está en [`contexto.md`](contexto.md).
 
+## 14/12/2026
+
+- **Cambio — Robinson desde la nube** (Ysst: «If you can do it from the web, we'll keep doing it like this»): Edge Function `robinson` desplegada en Supabase (`supabase/functions/robinson/index.ts`, `verify_jwt`, idempotente). Claves en los secretos de Edge Functions. Ensayo probado: 3.489 teléfonos por consultar, cupo 0/30.000. `tsconfig` y ESLint ignoran `supabase/functions` (es Deno).
+  - **Primera comprobación hecha (14/12/2026, 16:50):** 3.489 teléfonos consultados (todos con firma de Adigital), **363 figuran en Robinson** (10,4 %): 77 sin web y 286 con web. 9 de ellos ya se habían llamado antes; ninguno tiene ticket abierto. Cupo usado: 3.489 de 30.000. La primera prueba falló por el secreto mal copiado en Supabase (firma 403); Ysst lo corrigió.
+  - Nota: la PR #20 se fusionó en la rama de la #19 cuando esta ya estaba en `main`, así que el código de Robinson no llegó a `main`; va en una PR nueva (rama `claude/project-thread-av91aj`, rehecha desde `main`).
+
+## 13/12/2026
+
+- **Cambio — Lista Robinson para las llamadas** (Ysst: ya adherido a la Lista Robinson como empresa; quiere comprobar todos los leads, que los que figuren no salgan en la app ni se puedan llamar, y que cada scraping nuevo lo tenga en cuenta, con SOP). Rama `claude/project-thread-av91aj`, montada sobre la del rediseño v2 (`claude/project-thread-tc5p8a`, PR 19) porque toca los mismos archivos.
+  - **Datos (listarobinson.es/empresas):** una consulta vale 1 mes; tarifa bonificada gratis hasta 30.000 consultas al año. 3.622 leads, 3.489 con teléfono.
+  - **Decisiones de Ysst:** nada programado (sin cron): un comando que lanza él, ahora con toda la base y luego en cada sesión de scraping. Con la consulta caducada (más de 30 días), el lead **sigue** en las listas y la ficha avisa (opción «Only warn, don't hide»).
+  - **Migración `20261213000000_robinson.sql` (aplicada en Supabase el 13/12/2026, OK de Ysst en la tarjeta):** tabla `robinson_consultas` (lead, canal, valor consultado, `figura`, sectores, firma de Adigital, fecha), vista `robinson_estado` (última consulta, `mismo_telefono`, `vigente`) y función `robinson_permite_llamar`. Solo añade; `leads` y `no_llamar` no se tocan (Robinson puede cambiar; «no llamar» es para siempre).
+  - **App:** `FUENTE_SIN_WEB` y `FUENTE_CON_WEB` (`src/lib/seccion.ts`) exigen una consulta del teléfono actual que diga que no figura: afecta a listas, «siguiente» y contadores. «Hoy» quita los que figuran. En la ficha, «En la Lista Robinson» sustituye al botón de llamar; si está caducado o sin consultar, aviso encima del botón.
+  - **Script `scripts/robinson.ts`** (`npm run robinson`): ensayo por defecto; `--aplicar` consulta los leads nunca consultados con su teléfono actual; `--renovar N` además renueva N caducados (compromisos primero, luego puntuación). Tandas de 60, guarda cada tanda, se puede relanzar, y se niega a pasar del cupo anual (`ROBINSON_CUPO_ANUAL`, 30.000 por defecto). `robinson.mjs` exporta ahora `consultarRobinson` (el CLI de `/analizar-web` funciona igual).
+  - **Probado:** migración y consultas en un Postgres 16 local (consultado/libre, figura, caducado, teléfono cambiado, sin consultar); el script entero contra esa base con la API de Adigital simulada (ensayo, 132 consultas en 3 tandas, relanzar sin pendientes); tipos, lint, 80 pruebas y `next build`. **Sin probar:** la API real de Adigital (faltan las claves).
+  - **Orden para ponerlo en marcha:** claves en `.env.local` → aplicar la migración → `npm run robinson -- --aplicar` → desplegar. Si se despliega antes de consultar, las listas salen vacías.
+  - SOP: `docs/robinson.md`.
+
 ## 12/12/2026
 
 - **Código — rediseño v2 implementado en la rama `claude/project-thread-tc5p8a`** (Ysst: «Implement everything in a new branch… then create a new deployment in vercel»; pasa a `main` solo cuando Ysst lo vea bien en la vista previa). Textos tal cual el canvas. Opciones elegidas por Claude, cambiables: «Hoy» 2A (lista) y brief 4A (siempre abierto).

@@ -73,35 +73,37 @@ const prueba = () => {
   process.exit(ok1 && ok2 ? 0 : 1)
 }
 
-const main = async () => {
-  const [tipo, ...valores] = process.argv.slice(2)
-  if (tipo === '--prueba') return prueba()
+/**
+ * Consulta hasta 60 valores de un mismo canal. Devuelve un resultado por valor
+ * o lanza un Error con `.detalle` ({ error, estado?, detalle }).
+ * La usan este CLI y `scripts/robinson.ts` (comprobación de todos los leads).
+ */
+export const consultarRobinson = async (tipo, valores, { key, secret } = {}) => {
   if (!CANAL[tipo] || valores.length === 0 || valores.length > 60) {
-    console.error('Uso: node robinson.mjs email|telefono <valor> [… hasta 60]')
-    process.exit(2)
+    throw Object.assign(new Error('uso'), { detalle: { error: 'uso', detalle: 'canal email|telefono y de 1 a 60 valores' } })
   }
-  const { ROBINSON_API_KEY: key, ROBINSON_API_SECRET: secret } = process.env
   if (!key || !secret) {
-    console.log(JSON.stringify({ error: 'faltan_claves', detalle: 'ROBINSON_API_KEY y ROBINSON_API_SECRET no están en el entorno' }))
-    process.exit(3)
+    throw Object.assign(new Error('faltan_claves'), {
+      detalle: { error: 'faltan_claves', detalle: 'ROBINSON_API_KEY y ROBINSON_API_SECRET no están en el entorno' },
+    })
   }
   const porHash = Object.fromEntries(valores.map((v) => [hashRobinson(tipo, v), v]))
   const cuerpo = Object.keys(porHash).join(',')
-  const url = firmar(API + 'user', 'POST', cuerpo, key, secret)
   let res, texto
   for (let intento = 1; intento <= 3; intento++) {
+    // La firma lleva la hora: se rehace en cada intento.
+    const url = firmar(API + 'user', 'POST', cuerpo, key, secret)
     res = await fetch(url, { method: 'POST', body: cuerpo })
     texto = await res.text()
     if (res.ok || ![429, 500, 502, 503].includes(res.status)) break
     await new Promise((r) => setTimeout(r, 15000))
   }
   if (!res.ok) {
-    console.log(JSON.stringify({ error: 'api', estado: res.status, detalle: texto.slice(0, 300) }))
-    process.exit(4)
+    throw Object.assign(new Error('api'), { detalle: { error: 'api', estado: res.status, detalle: texto.slice(0, 300) } })
   }
   const datos = JSON.parse(texto)
   const fecha = new Date().toISOString()
-  const resultado = Object.entries(porHash).map(([hash, valor]) => ({
+  return Object.entries(porHash).map(([hash, valor]) => ({
     valor,
     canal: tipo,
     figura: Boolean(datos[hash]?.found),
@@ -110,10 +112,26 @@ const main = async () => {
     fecha,
     valida_hasta: new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10),
   }))
-  console.log(JSON.stringify(resultado, null, 2))
 }
 
-main().catch((e) => {
-  console.log(JSON.stringify({ error: 'excepcion', detalle: String(e).slice(0, 300) }))
-  process.exit(5)
-})
+const main = async () => {
+  const [tipo, ...valores] = process.argv.slice(2)
+  if (tipo === '--prueba') return prueba()
+  if (!CANAL[tipo] || valores.length === 0 || valores.length > 60) {
+    console.error('Uso: node robinson.mjs email|telefono <valor> [… hasta 60]')
+    process.exit(2)
+  }
+  const { ROBINSON_API_KEY: key, ROBINSON_API_SECRET: secret } = process.env
+  try {
+    console.log(JSON.stringify(await consultarRobinson(tipo, valores, { key, secret }), null, 2))
+  } catch (e) {
+    const d = e.detalle ?? { error: 'excepcion', detalle: String(e).slice(0, 300) }
+    console.log(JSON.stringify(d))
+    process.exit({ faltan_claves: 3, api: 4 }[d.error] ?? 5)
+  }
+}
+
+// Solo como CLI: importado desde otro script, no hace nada al cargarse.
+if (process.argv[1]?.endsWith('robinson.mjs')) {
+  main()
+}

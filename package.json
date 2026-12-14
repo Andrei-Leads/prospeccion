@@ -7,7 +7,8 @@
     "build": "next build",
     "start": "next start -p 3010",
     "lint": "eslint",
-    "test": "node --test \"src/lib/__tests__/*.test.ts\""
+    "test": "node --test \"src/lib/__tests__/*.test.ts\"",
+    "robinson": "node --env-file=.env.local scripts/robinson.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.7.0",
