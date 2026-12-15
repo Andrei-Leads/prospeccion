@@ -445,6 +445,7 @@ export const PIE_PROTECCION_DATOS = [
     'Su email profesional procede de una fuente pública (la web del negocio o su ficha de Google) y se usa solo para ' +
     'este contacto comercial con su empresa, por interés legítimo (art. 6.1.f RGPD y art. 19 LOPDGDD). No se cede a ' +
     'terceros. Si contesta «no», se borra y solo se guarda lo imprescindible para no volver a escribirle.',
+  'Sus derechos: responda a este email · andreileads.com/privacidad',
 ].join('\n')
 
 /** ¿El texto ya lleva el pie? (por si Ysst lo pegó a mano en el borrador). */

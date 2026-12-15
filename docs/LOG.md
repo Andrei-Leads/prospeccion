@@ -6,7 +6,7 @@
 
 - **Cambio — pie de protección de datos en los emails de prospección** (Ysst: «Yes, go ahead», tras ver el pie de otro email en frío). RGPD art. 14: en el primer email a quien no nos dio sus datos hay que decir quién los trata, de dónde salen, para qué, la base legal (interés legítimo, art. 19 LOPDGDD) y cómo ejercer los derechos. No cambia el riesgo de LSSI art. 21 (email comercial no pedido), que sigue asumido.
   - `PIE_PROTECCION_DATOS` en `src/lib/tickets.ts`; `textoParaEnviar` lo añade al final de cada email que sale por «Enviar» (no se repite si el borrador ya lo trae). La ventana de «Enviar» avisa de que se añade. El borrador de `/analizar-web` no lo lleva; si Claude envía desde el chat, lo pega.
-  - Identidad en el pie: solo «Andrei Leads» + email; nombre y NIE solo en la página de privacidad (Ysst, 15/12/2026: «sin mis datos personales» en el email). (repo `web-andreileads`, PR #1). Sin la frase de derechos ni la AEPD (Ysst: «no soy la policía»; avisado de que el art. 14 la pide).
+  - Identidad en el pie: solo «Andrei Leads» + email; nombre y NIE solo en la página de privacidad (Ysst, 15/12/2026: «sin mis datos personales» en el email). (repo `web-andreileads`, PR #1). Derechos en una línea corta al final, «Sus derechos: responda a este email · andreileads.com/privacidad», sin la AEPD (Ysst).
   - Firma de Zoho: Ysst pidió añadir el pie también ahí, para los emails que envíe a mano desde Zoho.
 
 ## 14/12/2026
