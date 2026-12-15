@@ -429,9 +429,38 @@ export function tieneLineaDeBaja(cuerpo: string): boolean {
   return /cont[eé]st(a|ame)\s*[«"“']?\s*no\b/i.test(cuerpo)
 }
 
-/** El texto plano que sale por Zoho: el borrador tal cual, con saltos de línea \n. */
+/**
+ * Pie de protección de datos (15/12/2026, RGPD art. 14): en el primer email a
+ * alguien cuyos datos no nos dio él hay que decir quién trata sus datos, de
+ * dónde salen, para qué, con qué base legal y cómo ejercer sus derechos. Base:
+ * interés legítimo para contacto profesional (art. 19 LOPDGDD). No hace legal
+ * el email comercial no pedido (LSSI art. 21): solo cumple el deber de informar.
+ *
+ * La app lo añade sola al enviar (`textoParaEnviar`): el borrador no lo lleva.
+ * Si Claude envía desde el chat, añade este mismo texto al final.
+ */
+export const PIE_PROTECCION_DATOS = [
+  '—',
+  'Protección de datos: el responsable es [Nombre y apellidos] (Andrei Leads), NIF [NIF], andrei@andreileads.com. ' +
+    'Su email profesional procede de una fuente pública (la web del negocio o su ficha de Google) y se usa solo para ' +
+    'este contacto comercial con su empresa, por interés legítimo (art. 6.1.f RGPD y art. 19 LOPDGDD). No se cede a ' +
+    'terceros. Si contesta «no», se borra y solo se guarda lo imprescindible para no volver a escribirle. Puede ejercer ' +
+    'sus derechos de acceso, rectificación, supresión, oposición, limitación y portabilidad respondiendo a este email, ' +
+    'y reclamar ante la AEPD (aepd.es). Más información: andreileads.com/privacidad',
+].join('\n')
+
+/** ¿El texto ya lleva el pie? (por si Ysst lo pegó a mano en el borrador). */
+export function tienePieProteccionDatos(cuerpo: string): boolean {
+  return /LOPDGDD/i.test(cuerpo)
+}
+
+/**
+ * El texto plano que sale por Zoho: el borrador tal cual (sin corregir), con
+ * saltos de línea \n y el pie de protección de datos al final.
+ */
 export function textoParaEnviar(cuerpo: string): string {
-  return cuerpo.replace(/\r\n/g, '\n').trim() + '\n'
+  const texto = cuerpo.replace(/\r\n/g, '\n').trim()
+  return (tienePieProteccionDatos(texto) ? texto : `${texto}\n\n\n${PIE_PROTECCION_DATOS}`) + '\n'
 }
 
 /** Mismo formato que escribe la skill: `**Asunto:** …`, línea en blanco y cuerpo. */
