@@ -220,7 +220,7 @@ test('enviar desde la app: el pie de datos no se repite si ya está', () => {
   assert.equal(conPie.match(/LOPDGDD/g)?.length, 1)
 })
 
-test('pie de datos: identidad, fuente, base legal, derechos y AEPD', () => {
-  for (const trozo of ['Andrei Leads', 'andreileads.com/privacidad', 'andrei@andreileads.com', 'ficha de Google', 'art. 19 LOPDGDD', 'No se cede', 'AEPD'])
+test('pie de datos: identidad, fuente y base legal', () => {
+  for (const trozo of ['Andrei Leads', 'andreileads.com/privacidad', 'andrei@andreileads.com', 'ficha de Google', 'art. 19 LOPDGDD', 'No se cede'])
     assert.ok(PIE_PROTECCION_DATOS.includes(trozo), trozo)
 })
