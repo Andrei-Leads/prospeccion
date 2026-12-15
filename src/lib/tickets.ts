@@ -441,7 +441,7 @@ export function tieneLineaDeBaja(cuerpo: string): boolean {
  */
 export const PIE_PROTECCION_DATOS = [
   '—',
-  'Protección de datos: el responsable es [Nombre y apellidos] (Andrei Leads), NIF [NIF], andrei@andreileads.com. ' +
+  'Protección de datos: el responsable es Andrei Catalin Vrednicu (Andrei Leads), NIE Y2228992-F, andrei@andreileads.com. ' +
     'Su email profesional procede de una fuente pública (la web del negocio o su ficha de Google) y se usa solo para ' +
     'este contacto comercial con su empresa, por interés legítimo (art. 6.1.f RGPD y art. 19 LOPDGDD). No se cede a ' +
     'terceros. Si contesta «no», se borra y solo se guarda lo imprescindible para no volver a escribirle. Puede ejercer ' +
