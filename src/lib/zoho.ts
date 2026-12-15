@@ -12,7 +12,8 @@
  *      `ZOHO_ACCOUNT_ID` y la dirección fija `REMITENTE`, en texto plano.
  *
  * La API no añade la firma de Zoho: el borrador lleva la suya y la línea de
- * baja (`tieneLineaDeBaja` lo comprueba antes de llegar aquí).
+ * baja (`tieneLineaDeBaja` lo comprueba antes de llegar aquí), y
+ * `textoParaEnviar` le añade el pie de protección de datos.
  */
 
 const CUENTAS = 'https://accounts.zoho.eu/oauth/v2/token'

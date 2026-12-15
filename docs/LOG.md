@@ -2,6 +2,13 @@
 
 > Lo relevante que cambia o se decide en Prospección, con fecha. Lo más nuevo, arriba. Cada sesión añade aquí sus cambios y decisiones; el estado actual resumido está en [`contexto.md`](contexto.md).
 
+## 15/12/2026
+
+- **Cambio — pie de protección de datos en los emails de prospección** (Ysst: «Yes, go ahead», tras ver el pie de otro email en frío). RGPD art. 14: en el primer email a quien no nos dio sus datos hay que decir quién los trata, de dónde salen, para qué, la base legal (interés legítimo, art. 19 LOPDGDD) y cómo ejercer los derechos. No cambia el riesgo de LSSI art. 21 (email comercial no pedido), que sigue asumido.
+  - `PIE_PROTECCION_DATOS` en `src/lib/tickets.ts`; `textoParaEnviar` lo añade al final de cada email que sale por «Enviar» (no se repite si el borrador ya lo trae). La ventana de «Enviar» avisa de que se añade. El borrador de `/analizar-web` no lo lleva; si Claude envía desde el chat, lo pega.
+  - Identidad en el pie: Andrei Catalin Vrednicu, NIE Y2228992-F (Ysst, 15/12/2026). La página andreileads.com/privacidad se rellena con lo mismo (repo `web-andreileads`).
+  - Firma de Zoho: Ysst pidió añadir el pie también ahí, para los emails que envíe a mano desde Zoho.
+
 ## 14/12/2026
 
 - **Cambio — Robinson desde la nube** (Ysst: «If you can do it from the web, we'll keep doing it like this»): Edge Function `robinson` desplegada en Supabase (`supabase/functions/robinson/index.ts`, `verify_jwt`, idempotente). Claves en los secretos de Edge Functions. Ensayo probado: 3.489 teléfonos por consultar, cupo 0/30.000. `tsconfig` y ESLint ignoran `supabase/functions` (es Deno).
