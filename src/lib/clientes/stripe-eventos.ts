@@ -233,6 +233,22 @@ function interpretarCheckout(s: Obj, fecha: string): Accion {
   }
 }
 
+/**
+ * Meses que cubre el periodo de una línea (forma 2025+, sin `recurring`):
+ * 28–31 días = 1 mes; también 3, 6 y 12 meses. Otro largo (prorrateo,
+ * periodo raro) → null y la cuota no se toca.
+ */
+function mesesDelPeriodo(periodo: Obj): number | null {
+  const ini = numero(periodo.start)
+  const fin = numero(periodo.end)
+  if (ini == null || fin == null || fin <= ini) return null
+  const dias = (fin - ini) / 86400
+  for (const m of [1, 3, 6, 12]) {
+    if (dias >= m * 28 && dias <= m * 31 + 1) return m
+  }
+  return null
+}
+
 /** Meses que cubre un intervalo de Stripe, o null si no se reconoce. */
 function mesesDe(intervalo: string | null, cada: number | null): number | null {
   const n = cada != null && cada > 0 ? cada : 1
@@ -279,15 +295,15 @@ function lineasDe(f: Obj): LineaFactura[] {
       (priceId != null && precioConocido(priceId)?.recurrente === true)
     // Cada cuánto se cobra: los precios de `planes.ts` son mensuales; si no,
     // `price.recurring` (forma antigua) o `plan.interval`. La forma 2025+ solo
-    // trae el id del precio: sin él en `planes.ts`, no se sabe.
+    // trae el id del precio: sin él en `planes.ts`, se deduce del periodo.
     const recurrencia = obj(precioViejo.recurring)
     const planViejo = obj(l.plan)
     const meses = precioConocido(priceId)?.recurrente
       ? 1
-      : mesesDe(
+      : (mesesDe(
           texto(recurrencia.interval) ?? texto(planViejo.interval),
           numero(recurrencia.interval_count) ?? numero(planViejo.interval_count),
-        )
+        ) ?? mesesDelPeriodo(obj(l.period)))
     // `amount` es antes de descuentos: el MRR es lo que de verdad se cobra.
     const neto = Math.max(0, (numero(l.amount) ?? 0) - descuentoDe(l))
     return {
