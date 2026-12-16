@@ -62,7 +62,7 @@ export function nombrePlan(priceId: string | null | undefined, importe: number |
  * tarjeta él solo. «Copiar enlace para cambiar tarjeta» (Resumen, Impagos)
  * copia este enlace; mientras sea null, avisa de que falta configurarlo.
  */
-export const ENLACE_PORTAL: string | null = null
+export const ENLACE_PORTAL: string | null = 'https://billing.stripe.com/p/login/bJeeVfa1l05qd7Vb7V8so00'
 
 /**
  * Mensaje de bienvenida para WhatsApp («Copiar mensaje de bienvenida»).
