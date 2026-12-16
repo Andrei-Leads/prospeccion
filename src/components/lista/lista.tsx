@@ -427,7 +427,7 @@ function Fila({ f, nicho, ordenUrl }: { f: FilaLista; nicho: string; ordenUrl: s
       </td>
       <td>
         {antiguo ? (
-          <span className="chip dash t2" title="Resultado que ya no existe. Al llamar, elige Filtro, Aplazado o Lo pensará.">
+          <span className="chip dash t2" title="Resultado que ya no existe. Al llamar, elige Filtro, Contactado o Lo pensará.">
             Contactado (antiguo)
           </span>
         ) : (

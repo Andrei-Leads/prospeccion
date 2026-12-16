@@ -42,7 +42,7 @@ export type Hoy = {
 
 const ETIQUETA_RESULTADO: Record<string, string> = {
   filtro: 'Filtro',
-  aplazado: 'Aplazado',
+  aplazado: 'Contactado',
   lo_pensara: 'Lo pensará',
 }
 
