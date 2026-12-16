@@ -312,7 +312,7 @@ export function Ficha({
               <Ic n="right" t="s" />
             </button>
           )}
-          <button type="button" className="btn g sm" title="1 Buzón · 5 No contesta · 6 Filtro · 7 Aplazado · 8 Lo pensará · 3 Interesado · 4 No interesado (dos veces) · ⌘↵ Guardar y → · ← → cola · Esc cancelar">
+          <button type="button" className="btn g sm" title="1 Buzón · 5 No contesta · 6 Filtro · 7 Contactado · 8 Lo pensará · 3 Interesado · 4 No interesado (dos veces) · ⌘↵ Guardar y → · ← → cola · Esc cancelar">
             <Ic n="keys" t="s" />
             Atajos
           </button>

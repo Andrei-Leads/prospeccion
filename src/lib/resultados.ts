@@ -44,10 +44,11 @@ export type Resultado = {
 export const RAPIDOS: Resultado[] = [
   // Rediseño v2 (12/12/2026, lienzo «PanelLlamada»): «Contactado» se parte en
   // Filtro / Aplazado / Lo pensará (migración 0007 los ordena en `lead_estado`).
+  // 16/12/2026 (Ysst): el botón «Aplazado» se llama «Contactado»; el código sigue siendo `aplazado`.
   { codigo: 'buzon',          etiqueta: 'Buzón',          tipo: 'avance', dias: 2, tecla: '1',  grupo: 'Sin conversación',       accion: 'Volver a llamar' },
   { codigo: 'no_contesta',    etiqueta: 'No contesta',    tipo: 'avance', dias: 2, tecla: '5',  grupo: 'Sin conversación',       accion: 'Volver a llamar' },
   { codigo: 'filtro',         etiqueta: 'Filtro',         tipo: 'avance', dias: 2, tecla: '6',  grupo: 'Habló, no con el dueño', accion: 'Volver a llamar' },
-  { codigo: 'aplazado',       etiqueta: 'Aplazado',       tipo: 'avance', dias: 7, tecla: '7',  grupo: 'Habló con el dueño',     accion: 'Volver a llamar' },
+  { codigo: 'aplazado',       etiqueta: 'Contactado',     tipo: 'avance', dias: 7, tecla: '7',  grupo: 'Habló con el dueño',     accion: 'Volver a llamar' },
   { codigo: 'lo_pensara',     etiqueta: 'Lo pensará',     tipo: 'avance', dias: 3, tecla: '8',  grupo: 'Habló con el dueño',     accion: 'Volver a llamar' },
   { codigo: 'interesado',     etiqueta: 'Interesado',     tipo: 'avance', dias: 1, tecla: '3',  grupo: 'Habló con el dueño',     accion: 'Videollamada' },
   { codigo: 'no_interesado',  etiqueta: 'No interesado',  tipo: 'salida', dias: 0, tecla: '4',  grupo: 'Salida',                 accion: null },
