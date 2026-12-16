@@ -9,6 +9,12 @@
 - **Cambio — títulos de la tabla de `/llamar` siempre visibles** (Ysst: que la lista se desplace y la fila Negocio, Teléfono, Reseñas… no se vaya arriba). La tabla se desplaza dentro de su tarjeta (alto = pantalla − 180 px, mínimo 320 px) y el `<thead>` es `sticky`.
 - **Cambio — columna «Oficio de hoy» fija** (Ysst: que no se desplace con la página y, si tiene mucho contenido, que tenga su propio scroll). Clase `.lista-oficios` en `v2.css`: `sticky` arriba, alto máximo de la pantalla y scroll propio, solo a partir de 960 px (en móvil va encima de la lista).
 
+## 16/12/2026
+
+- **Prueba real del webhook de Stripe (sandbox, en producción con `STRIPE_MODO=test`):** pago de 19 € sin `client_reference_id` → `invoice.paid` y `checkout.session.completed` llegan y se procesan (`ok`); cliente en «Sin asignar» con su cobro. Fallo visto: la cuota quedó vacía, porque la forma nueva de la API (2026-11-18) no trae `recurring` en la línea de la factura y el precio del sandbox no está en `planes.ts`.
+  - **Arreglo:** si no se sabe el intervalo, se deduce del largo del periodo de la línea (28–31 días = 1 mes; también 3, 6 y 12 meses; otro largo → no toca la cuota). Cuota del cliente de prueba puesta a 19 a mano.
+  - Aviso: test y live comparten base; un pago de prueba con `client_reference_id` de un lead real le crea y cierra un ticket «Cliente».
+
 ## 15/12/2026
 
 - **Cambio — pie de protección de datos en los emails de prospección** (Ysst: «Yes, go ahead», tras ver el pie de otro email en frío). RGPD art. 14: en el primer email a quien no nos dio sus datos hay que decir quién los trata, de dónde salen, para qué, la base legal (interés legítimo, art. 19 LOPDGDD) y cómo ejercer los derechos. No cambia el riesgo de LSSI art. 21 (email comercial no pedido), que sigue asumido.

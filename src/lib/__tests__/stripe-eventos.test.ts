@@ -165,10 +165,25 @@ test('invoice.paid (vieja): precio desconocido anual → cuota mensual (/12), no
   assert.equal(a.tipo === 'factura_pagada' && a.cuota, 19)
 })
 
-test('invoice.paid (nueva): precio desconocido sin intervalo → cuota null (no pisa la del cliente)', () => {
+test('invoice.paid (nueva): precio desconocido → cuota por el largo del periodo; periodo raro → null', () => {
+  // Como el sandbox (16/12/2026): 31 días = 1 mes.
+  const m = factura('nueva', {
+    id: 'in_33', customer: 'cus_1', subscription: 'sub_1',
+    lineas: [{ price: 'price_sandbox', amount: 1900, recurrente: true, fin: FIN }],
+  })
+  const am = interpretar(evento('evt_33', 'invoice.paid', m)).accion
+  assert.equal(am.tipo === 'factura_pagada' && am.cuota, 19)
+  // Trimestral (91 días): 5700 / 3.
+  const t = factura('nueva', {
+    id: 'in_34', customer: 'cus_1', subscription: 'sub_1',
+    lineas: [{ price: 'price_trimestral', amount: 5700, recurrente: true, fin: T0 + 91 * 86400 }],
+  })
+  const at = interpretar(evento('evt_34', 'invoice.paid', t)).accion
+  assert.equal(at.tipo === 'factura_pagada' && at.cuota, 19)
+  // 45 días (no es un intervalo conocido) → null, no pisa la del cliente.
   const f = factura('nueva', {
     id: 'in_31', customer: 'cus_1', subscription: 'sub_1',
-    lineas: [{ price: 'price_desconocido', amount: 5700, recurrente: true, fin: FIN }],
+    lineas: [{ price: 'price_desconocido', amount: 5700, recurrente: true, fin: T0 + 45 * 86400 }],
   })
   const a = interpretar(evento('evt_31', 'invoice.paid', f)).accion
   assert.equal(a.tipo === 'factura_pagada' && a.cuota, null)
