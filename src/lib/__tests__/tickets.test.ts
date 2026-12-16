@@ -15,6 +15,7 @@ import {
   partesEmail,
   tieneLineaDeBaja,
   textoParaEnviar,
+  PIE_PROTECCION_DATOS,
   validarEdicionEmail,
   COLUMNAS,
   destinosLibres,
@@ -205,7 +206,21 @@ test('enviar desde la app: exige la línea de baja, la reconoce con o sin tilde'
   assert.equal(tieneLineaDeBaja('Contesta noviembre'), false)
 })
 
-test('enviar desde la app: el texto sale tal cual, sin corregir', () => {
+test('enviar desde la app: el texto sale tal cual, sin corregir, con el pie de datos', () => {
   const cuerpo = 'Te viene bien el algún día por la tarde?\r\n\r\n—\r\nAndrei'
-  assert.equal(textoParaEnviar(cuerpo), 'Te viene bien el algún día por la tarde?\n\n—\nAndrei\n')
+  assert.equal(
+    textoParaEnviar(cuerpo),
+    `Te viene bien el algún día por la tarde?\n\n—\nAndrei\n\n\n${PIE_PROTECCION_DATOS}\n`,
+  )
+})
+
+test('enviar desde la app: el pie de datos no se repite si ya está', () => {
+  const conPie = textoParaEnviar('Hola')
+  assert.equal(textoParaEnviar(conPie), conPie)
+  assert.equal(conPie.match(/LOPDGDD/g)?.length, 1)
+})
+
+test('pie de datos: identidad, fuente y base legal', () => {
+  for (const trozo of ['Andrei Leads', 'andreileads.com/privacidad', 'andrei@andreileads.com', 'ficha de Google', 'art. 19 LOPDGDD', 'No se cede', 'Sus derechos: responda a este email'])
+    assert.ok(PIE_PROTECCION_DATOS.includes(trozo), trozo)
 })

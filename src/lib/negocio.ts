@@ -50,6 +50,9 @@ type FilaNegocio = {
   proxima_accion: string | null
   ultimo_resultado: string | null
   vencido: boolean | null
+  robinson_figura: boolean | null
+  robinson_vigente: boolean | null
+  robinson_at: Date | null
 }
 
 export type Negocio = {
@@ -65,6 +68,14 @@ export type Negocio = {
   /** El dato que decide si la llamada sirve de algo. */
   tieneWeb: boolean
   noLlamar: boolean
+  /**
+   * Lista Robinson (13/12/2026), canal llamadas. `libre`: consulta de menos de
+   * 30 días y no figura. `en_robinson`: figura, no se llama nunca (la ficha
+   * quita el botón). `caducado`: no figuraba, pero la consulta tiene más de 30
+   * días o era de otro teléfono; sale en las listas y la ficha avisa.
+   * `sin_consultar`: no sale en las listas. Ver docs/robinson.md.
+   */
+  robinson: { estado: 'libre' | 'en_robinson' | 'caducado' | 'sin_consultar'; fecha: string | null }
   direccion: string | null
   ciudad: string | null
   ciudadBuscada: string | null
@@ -106,10 +117,14 @@ const SELECT_NEGOCIO = `
          l.place_id, l.cid, l.plus_code, l.about,
          l.first_seen_at, l.last_seen_at,
          e.etapa, e.n_intentos, e.proxima, e.proxima_accion,
-         e.ultimo_resultado, e.vencido
+         e.ultimo_resultado, e.vencido,
+         (r.figura OR EXISTS (SELECT 1 FROM robinson_consultas c WHERE c.lead_key = l.lead_key AND c.figura)) AS robinson_figura, r.vigente AS robinson_vigente, r.consultado_at AS robinson_at
     FROM leads l
     LEFT JOIN lead_estado e USING (lead_key)
+    LEFT JOIN robinson_estado r USING (lead_key)
 `
+
+const fechaCorta = new Intl.DateTimeFormat('es-ES', { dateStyle: 'short', timeZone: 'Europe/Madrid' })
 
 const numero = (v: number | string | null | undefined): number =>
   v == null ? 0 : typeof v === 'number' ? v : Number(v) || 0
@@ -132,6 +147,17 @@ function aNegocio(f: FilaNegocio): Negocio {
     // `sin_web` lo calcula el ingest; si faltara, la web manda.
     tieneWeb: f.sin_web === null ? Boolean(f.website) : !f.sin_web,
     noLlamar: Boolean(f.no_llamar),
+    robinson: {
+      estado:
+        f.robinson_figura == null
+          ? 'sin_consultar'
+          : f.robinson_figura
+            ? 'en_robinson'
+            : f.robinson_vigente
+              ? 'libre'
+              : 'caducado',
+      fecha: f.robinson_at ? fechaCorta.format(f.robinson_at) : null,
+    },
     direccion: f.address,
     ciudad,
     ciudadBuscada: f.ciudad,

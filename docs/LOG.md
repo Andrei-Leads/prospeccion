@@ -2,6 +2,20 @@
 
 > Lo relevante que cambia o se decide en Prospección, con fecha. Lo más nuevo, arriba. Cada sesión añade aquí sus cambios y decisiones; el estado actual resumido está en [`contexto.md`](contexto.md).
 
+## 15/12/2026
+
+- **Cambio — pie de protección de datos en los emails de prospección** (Ysst: «Yes, go ahead», tras ver el pie de otro email en frío). RGPD art. 14: en el primer email a quien no nos dio sus datos hay que decir quién los trata, de dónde salen, para qué, la base legal (interés legítimo, art. 19 LOPDGDD) y cómo ejercer los derechos. No cambia el riesgo de LSSI art. 21 (email comercial no pedido), que sigue asumido.
+  - `PIE_PROTECCION_DATOS` en `src/lib/tickets.ts`; `textoParaEnviar` lo añade al final de cada email que sale por «Enviar» (no se repite si el borrador ya lo trae). La ventana de «Enviar» avisa de que se añade. El borrador de `/analizar-web` no lo lleva; si Claude envía desde el chat, lo pega.
+  - Identidad en el pie: solo «Andrei Leads» + email; nombre y NIE solo en la página de privacidad (Ysst, 15/12/2026: «sin mis datos personales» en el email). (repo `web-andreileads`, PR #1). Derechos en una línea corta al final, «Sus derechos: responda a este email · andreileads.com/privacidad», sin la AEPD (Ysst).
+  - Firma de Zoho: Ysst pidió añadir el pie también ahí, para los emails que envíe a mano desde Zoho.
+
+## 14/12/2026
+
+- **Cambio — Robinson desde la nube** (Ysst: «If you can do it from the web, we'll keep doing it like this»): Edge Function `robinson` desplegada en Supabase (`supabase/functions/robinson/index.ts`, `verify_jwt`, idempotente). Claves en los secretos de Edge Functions. Ensayo probado: 3.489 teléfonos por consultar, cupo 0/30.000. `tsconfig` y ESLint ignoran `supabase/functions` (es Deno).
+  - **Primera comprobación hecha (14/12/2026, 16:50):** 3.489 teléfonos consultados (todos con firma de Adigital), **363 figuran en Robinson** (10,4 %): 77 sin web y 286 con web. 9 de ellos ya se habían llamado antes; ninguno tiene ticket abierto. Cupo usado: 3.489 de 30.000. La primera prueba falló por el secreto mal copiado en Supabase (firma 403); Ysst lo corrigió.
+  - **«Una vez en Robinson, nunca más»** (Ysst: «no quiero poder llamarlos»): las listas, «Hoy» y la ficha miran si el lead ha figurado **alguna vez** (no solo la última consulta); los tickets (Con web y Sin web) no traen el teléfono de esos leads, así que no hay botón de llamar; `--renovar` no los vuelve a consultar. Comprobado en la base: la cola sin web pasa de 644 a 582 (62 en Robinson) y ninguno de los 363 pasa el filtro.
+  - Nota: la PR #20 se fusionó en la rama de la #19 cuando esta ya estaba en `main`, así que el código de Robinson no llegó a `main`; va en una PR nueva (rama `claude/project-thread-av91aj`, rehecha desde `main`).
+
 ## 13/12/2026
 
 - **Base de datos:** migración `20261213100000_clientes.sql` aplicada en Supabase (producción incluida; Ysst: «Go ahead with all»). Solo añade tablas, vista y funciones. Serie de facturas: la siguiente es la 2026-62 (live y test).
@@ -28,6 +42,16 @@
   - Barra de Clientes (abierta, contraída y barra inferior del móvil) con contadores de `/api/clientes/menu` (nuevo). Pantallas de fase 2 y 3 provisionales («En construcción»).
   - «Resumen» (`/clientes`): cifras, «Para hacer» (una acción por fila, lo rojo primero), MRR de 12 meses, últimos movimientos, salud de Stripe y primeros pasos sin clientes. «Marcar despublicada» por acción de servidor; «Copiar enlace para cambiar tarjeta» usa `ENLACE_PORTAL` de `src/lib/clientes/planes.ts` (**vacío: hay que poner el enlace del portal de clientes de Stripe**); el mensaje de bienvenida se edita en el mismo archivo.
   - `consultas.ts`: `contadoresMenu()` devuelve también `activos`; en `paraHacer()`, el impago trae `intentos` y «Cancela pronto» el `leadKey` (para «Llamar» → ficha del lead).
+
+- **Cambio — Lista Robinson para las llamadas** (Ysst: ya adherido a la Lista Robinson como empresa; quiere comprobar todos los leads, que los que figuren no salgan en la app ni se puedan llamar, y que cada scraping nuevo lo tenga en cuenta, con SOP). Rama `claude/project-thread-av91aj`, montada sobre la del rediseño v2 (`claude/project-thread-tc5p8a`, PR 19) porque toca los mismos archivos.
+  - **Datos (listarobinson.es/empresas):** una consulta vale 1 mes; tarifa bonificada gratis hasta 30.000 consultas al año. 3.622 leads, 3.489 con teléfono.
+  - **Decisiones de Ysst:** nada programado (sin cron): un comando que lanza él, ahora con toda la base y luego en cada sesión de scraping. Con la consulta caducada (más de 30 días), el lead **sigue** en las listas y la ficha avisa (opción «Only warn, don't hide»).
+  - **Migración `20261213000000_robinson.sql` (aplicada en Supabase el 13/12/2026, OK de Ysst en la tarjeta):** tabla `robinson_consultas` (lead, canal, valor consultado, `figura`, sectores, firma de Adigital, fecha), vista `robinson_estado` (última consulta, `mismo_telefono`, `vigente`) y función `robinson_permite_llamar`. Solo añade; `leads` y `no_llamar` no se tocan (Robinson puede cambiar; «no llamar» es para siempre).
+  - **App:** `FUENTE_SIN_WEB` y `FUENTE_CON_WEB` (`src/lib/seccion.ts`) exigen una consulta del teléfono actual que diga que no figura: afecta a listas, «siguiente» y contadores. «Hoy» quita los que figuran. En la ficha, «En la Lista Robinson» sustituye al botón de llamar; si está caducado o sin consultar, aviso encima del botón.
+  - **Script `scripts/robinson.ts`** (`npm run robinson`): ensayo por defecto; `--aplicar` consulta los leads nunca consultados con su teléfono actual; `--renovar N` además renueva N caducados (compromisos primero, luego puntuación). Tandas de 60, guarda cada tanda, se puede relanzar, y se niega a pasar del cupo anual (`ROBINSON_CUPO_ANUAL`, 30.000 por defecto). `robinson.mjs` exporta ahora `consultarRobinson` (el CLI de `/analizar-web` funciona igual).
+  - **Probado:** migración y consultas en un Postgres 16 local (consultado/libre, figura, caducado, teléfono cambiado, sin consultar); el script entero contra esa base con la API de Adigital simulada (ensayo, 132 consultas en 3 tandas, relanzar sin pendientes); tipos, lint, 80 pruebas y `next build`. **Sin probar:** la API real de Adigital (faltan las claves).
+  - **Orden para ponerlo en marcha:** claves en `.env.local` → aplicar la migración → `npm run robinson -- --aplicar` → desplegar. Si se despliega antes de consultar, las listas salen vacías.
+  - SOP: `docs/robinson.md`.
 
 ## 12/12/2026
 

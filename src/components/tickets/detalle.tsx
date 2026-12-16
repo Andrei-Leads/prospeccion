@@ -761,6 +761,7 @@ function EnviarEmail({
           </div>
           <div className="max-h-[38vh] overflow-y-auto px-3 py-2.5 text-[13.5px] leading-relaxed whitespace-pre-wrap text-tinta-2">
             {cuerpo}
+            <span className="mt-3 block text-[12px] text-apagado">+ pie de protección de datos (RGPD), añadido al enviar.</span>
           </div>
         </div>
         {pideRobinson ? (

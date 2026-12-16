@@ -283,6 +283,7 @@ En español, de **Andrei Leads**, para que Ysst lo envíe desde su correo. Regla
 - **Identifica al remitente**: Andrei Leads, nombre de Ysst y su teléfono como marcadores (`[Nombre]`, `[Teléfono]`) para que los rellene él.
 - **Línea clara para darse de baja** al final, por ejemplo: «Si no te interesa, contesta "no" y no volveré a escribirte.»
 - Tuteo o usted según el tono de su web (si duda, usted).
+- **Sin pie de protección de datos en el borrador:** el botón «Enviar» de la app lo añade solo (`PIE_PROTECCION_DATOS` en `src/lib/tickets.ts`, RGPD art. 14). Si algún día envías tú el email desde el chat (Zoho), pega ese texto al final, tal cual, después de la línea de baja.
 
 **Destinatario y avisos.** La primera línea del borrador es el «Para:» del paso 3a.5. Si `email_contacto.estado` no es `apto`, el borrador empieza con un aviso en lugar del «Para:» y en «Notas para Ysst» dices que toca **llamar** (o, con `sin_consultar`, comprobar Robinson a mano):
 
@@ -380,7 +381,7 @@ Corta, en español:
 2. Destinatario: el email, de dónde sale y el resultado de Robinson (o por qué no se envía y hay que llamar). La consulta vale 1 mes: si se envía más tarde, hay que repetirla.
 3. El borrador del email completo, listo para copiar.
 4. Lo que no se pudo comprobar.
-5. Recordatorio: «Revísalo (si lo cambias, pulsa "Editar" en el ticket y guarda tu versión: así aprendo tu estilo), envíalo desde tu correo y pulsa "Marcar como enviado" en el tablero. Si en 2 días laborables no contesta, el ticket pasa solo a "Llamar".»
+5. Recordatorio: «Revísalo (si lo cambias, pulsa "Editar" en el ticket y guarda tu versión: así aprendo tu estilo), envíalo con «Enviar» en el ticket (añade solo el pie de protección de datos; si lo envías desde Zoho, que lleve ese pie) o desde tu correo y pulsa "Marcar como enviado" en el tablero. Si en 2 días laborables no contesta, el ticket pasa solo a "Llamar".»
 6. **Si toca revisar el estilo:** cuenta las versiones de Ysst posteriores a la «Última revisión» de `estilo-emails.md` (`select count(*) from public.informes where tipo = 'email' and creado_por = 'ysst' and creado_at >= '<fecha de la última revisión>'`). Si son **5 o más**, propón al final, en una lista corta, los cambios a `estilo-emails.md` que ves repetidos en esos pares (por ejemplo: «En 4 de 5 quitas la segunda mejora: ¿la hago regla?»). **No edites el archivo** hasta que Ysst diga que sí; cuando lo diga, actualiza las reglas, la «Última revisión» y el «Historial».
 
 ## Encargos de los subagentes

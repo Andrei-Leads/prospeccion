@@ -193,13 +193,33 @@ export function PanelLlamada({
 
   return (
     <aside aria-label="Panel de llamada" style={{ display: 'flex', flexDirection: 'column', gap: 12, position: 'relative', width: '100%' }}>
-      {negocio.telefonoE164 ? (
-        <BotonLlamar
-          telefonoE164={negocio.telefonoE164}
-          etiqueta={negocio.telefono ?? `+${negocio.telefonoE164}`}
-          onAviso={avisar}
-          enNube={!negocio.appLocal}
-        />
+      {negocio.robinson.estado === 'en_robinson' ? (
+        <div className="card" role="alert" style={{ padding: 14, background: 'var(--f-llamada)' }}>
+          <div style={{ fontSize: 18, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 8 }}>
+            <Ic n="ban" className="tn" />
+            En la Lista Robinson
+          </div>
+          <p className="t3" style={{ fontSize: 13, marginTop: 4 }}>
+            Su teléfono figura en la Lista Robinson (consulta del {negocio.robinson.fecha}). No se le llama.
+          </p>
+        </div>
+      ) : negocio.telefonoE164 ? (
+        <>
+          {negocio.robinson.estado !== 'libre' && (
+            <p role="status" className="t2" style={{ fontSize: 13, display: 'flex', alignItems: 'center', gap: 6 }}>
+              <Ic n="ban" t="s" />
+              {negocio.robinson.estado === 'caducado'
+                ? `Robinson caducado: la última consulta es del ${negocio.robinson.fecha}. Conviene volver a consultarlo.`
+                : 'Robinson sin consultar. Llama solo si te pidió que le llamaras.'}
+            </p>
+          )}
+          <BotonLlamar
+            telefonoE164={negocio.telefonoE164}
+            etiqueta={negocio.telefono ?? `+${negocio.telefonoE164}`}
+            onAviso={avisar}
+            enNube={!negocio.appLocal}
+          />
+        </>
       ) : (
         <div className="card" style={{ padding: 14, background: 'var(--f-llamada)' }}>
           <div style={{ fontSize: 18, fontWeight: 600, display: 'flex', alignItems: 'center', gap: 8 }}>

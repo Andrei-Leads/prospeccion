@@ -71,7 +71,10 @@ const iso = (v: unknown): string | null => (v == null ? null : new Date(v as str
 const num = (v: unknown): number | null => (v == null ? null : Number(v))
 
 const SELECT = `
-  SELECT t.*, l.title, COALESCE(l.ciudad_real, l.ciudad) AS ciudad, l.nicho, l.phone, l.phone_normalizado,
+  SELECT t.*, l.title, COALESCE(l.ciudad_real, l.ciudad) AS ciudad, l.nicho,
+         -- Robinson (14/12/2026): sin teléfono, no hay botón de llamar.
+         CASE WHEN EXISTS (SELECT 1 FROM robinson_consultas c WHERE c.lead_key = l.lead_key AND c.figura) THEN NULL ELSE l.phone END AS phone,
+         CASE WHEN EXISTS (SELECT 1 FROM robinson_consultas c WHERE c.lead_key = l.lead_key AND c.figura) THEN NULL ELSE l.phone_normalizado END AS phone_normalizado,
          l.review_rating, l.review_count,
          (SELECT jsonb_build_object('fecha', e.fecha, 'actor', e.actor) FROM ticket_eventos e
            WHERE e.ticket_id = t.id AND e.a = t.etapa AND e.de IS DISTINCT FROM e.a

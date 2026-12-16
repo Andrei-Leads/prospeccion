@@ -361,7 +361,7 @@ export function Ficha({
         />
 
         {/* Móvil: el número en el flujo, como en el lienzo */}
-        {negocio.telefonoE164 && (
+        {negocio.telefonoE164 && negocio.robinson.estado !== 'en_robinson' && (
           <a
             href={`tel:+${negocio.telefonoE164}`}
             className="btn md:hidden!"
