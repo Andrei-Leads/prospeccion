@@ -270,10 +270,11 @@ function Pantalla({
               ) : (
                 <>
                   {!sinResultados && (
-                    <div className="card" style={{ overflowX: 'auto', position: 'relative' }}>
+                    <div className="card" style={{ overflow: 'auto', position: 'relative', maxHeight: 'calc(100dvh - 180px)', minHeight: 320 }}>
+                      {/* La lista se desplaza dentro de la tarjeta (alto = pantalla menos cabecera y título) y la fila de títulos se queda arriba (sticky). */}
                       {/* Ancho fijo: las columnas respetan su % y el texto largo de Negocio se parte en líneas en vez de ensanchar la tabla. */}
                       <table className="tb" style={{ tableLayout: 'fixed', minWidth: conWeb ? 1040 : 900 }}>
-                        <thead>
+                        <thead style={{ position: 'sticky', top: 0, zIndex: 2 }}>
                           <tr>
                             <th scope="col" style={{ width: conWeb ? '22%' : '28%' }}>Negocio</th>
                             {conWeb && <th scope="col" style={{ width: '12%' }}>Web</th>}

@@ -5,6 +5,7 @@
 ## 16/12/2026
 
 - **Cambio — tabla de `/llamar` en una sola pantalla** (Ysst: «Negocio is extended too much, I am not able to see the full data»). El subtítulo de Negocio (ciudad · dueño · a qué se dedica) iba en una línea sin cortar y la tabla, con ancho automático, se ensanchaba hasta sacar Etapa y Próximo paso por la derecha. Ahora la tabla usa `table-layout: fixed` con los % de cada columna, el nombre y el subtítulo se parten en varias líneas (se lee entero) y el teléfono no se parte. Ancho mínimo 900 px (sin web) / 1040 px (con web).
+- **Cambio — títulos de la tabla de `/llamar` siempre visibles** (Ysst: que la lista se desplace y la fila Negocio, Teléfono, Reseñas… no se vaya arriba). La tabla se desplaza dentro de su tarjeta (alto = pantalla − 180 px, mínimo 320 px) y el `<thead>` es `sticky`.
 
 ## 15/12/2026
 
