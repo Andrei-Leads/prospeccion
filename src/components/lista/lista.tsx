@@ -177,6 +177,7 @@ function Pantalla({
         {/* ───────────── Los oficios ───────────── */}
         <aside
           aria-label="Oficio de hoy"
+          className="lista-oficios"
           style={{ flex: '1 1 248px', maxWidth: 280, borderRight: '1px solid var(--f-linea)', padding: '18px 12px', display: 'flex', flexDirection: 'column', gap: 4, background: 'var(--f-panel)' }}
         >
           <div style={{ padding: '0 10px 10px' }}>
