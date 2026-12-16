@@ -271,22 +271,23 @@ function Pantalla({
                 <>
                   {!sinResultados && (
                     <div className="card" style={{ overflowX: 'auto', position: 'relative' }}>
-                      <table className="tb" style={{ minWidth: conWeb ? 1140 : 980 }}>
+                      {/* Ancho fijo: las columnas respetan su % y el texto largo de Negocio se parte en líneas en vez de ensanchar la tabla. */}
+                      <table className="tb" style={{ tableLayout: 'fixed', minWidth: conWeb ? 1040 : 900 }}>
                         <thead>
                           <tr>
-                            <th scope="col" style={{ width: conWeb ? '24%' : '29%' }}>Negocio</th>
-                            {conWeb && <th scope="col" style={{ width: '13%' }}>Web</th>}
-                            <th scope="col" style={{ width: '11%' }}>Teléfono</th>
-                            <th scope="col" style={{ width: '10%' }}>
+                            <th scope="col" style={{ width: conWeb ? '22%' : '28%' }}>Negocio</th>
+                            {conWeb && <th scope="col" style={{ width: '12%' }}>Web</th>}
+                            <th scope="col" style={{ width: '10%' }}>Teléfono</th>
+                            <th scope="col" style={{ width: '9%' }}>
                               <Cabecera campo="resenas" etiqueta="Reseñas" nicho={nicho} orden={orden} />
                             </th>
-                            <th scope="col" style={{ width: '14%' }}>
+                            <th scope="col" style={{ width: '12%' }}>
                               <Cabecera campo="abierto" etiqueta="Ahora mismo" nicho={nicho} orden={orden} />
                             </th>
-                            <th scope="col" style={{ width: '15%' }}>Señales</th>
-                            <th scope="col" style={{ width: '10%' }}>Etapa</th>
-                            <th scope="col" style={{ width: '9%' }}>Próximo paso</th>
-                            <th scope="col" style={{ width: '2%' }}>
+                            <th scope="col" style={{ width: '16%' }}>Señales</th>
+                            <th scope="col" style={{ width: '12%' }}>Etapa</th>
+                            <th scope="col" style={{ width: '10%' }}>Próximo paso</th>
+                            <th scope="col" style={{ width: 36 }}>
                               <span className="sr-only">Abrir</span>
                             </th>
                           </tr>
@@ -363,10 +364,10 @@ function Fila({ f, nicho, ordenUrl }: { f: FilaLista; nicho: string; ordenUrl: s
   return (
     <tr className={f.urge ? 'urg' : undefined} onClick={(e) => !(e.target as HTMLElement).closest('a') && router.push(href)}>
       <td>
-        <Link href={href} className="ell plain" style={{ display: 'block', color: 'var(--f-tinta)', fontWeight: 600 }}>
+        <Link href={href} className="plain" style={{ display: 'block', color: 'var(--f-tinta)', fontWeight: 600, overflowWrap: 'anywhere' }}>
           {f.nombre}
         </Link>
-        <div className="mono tn ell" style={{ fontSize: 11, marginTop: 2 }}>
+        <div className="mono tn" style={{ fontSize: 11, marginTop: 2, lineHeight: 1.45, overflowWrap: 'anywhere' }}>
           {f.ciudad ?? '—'}
           {inv?.dueno && (
             <>
@@ -382,7 +383,7 @@ function Fila({ f, nicho, ordenUrl }: { f: FilaLista; nicho: string; ordenUrl: s
           {dominio ?? '—'}
         </td>
       )}
-      <td className="mono">{f.telefono ?? '—'}</td>
+      <td className="mono" style={{ whiteSpace: 'nowrap' }}>{f.telefono ?? '—'}</td>
       <td className="mono">
         {f.nota !== null ? (
           <>

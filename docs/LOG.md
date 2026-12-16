@@ -2,6 +2,10 @@
 
 > Lo relevante que cambia o se decide en Prospección, con fecha. Lo más nuevo, arriba. Cada sesión añade aquí sus cambios y decisiones; el estado actual resumido está en [`contexto.md`](contexto.md).
 
+## 16/12/2026
+
+- **Cambio — tabla de `/llamar` en una sola pantalla** (Ysst: «Negocio is extended too much, I am not able to see the full data»). El subtítulo de Negocio (ciudad · dueño · a qué se dedica) iba en una línea sin cortar y la tabla, con ancho automático, se ensanchaba hasta sacar Etapa y Próximo paso por la derecha. Ahora la tabla usa `table-layout: fixed` con los % de cada columna, el nombre y el subtítulo se parten en varias líneas (se lee entero) y el teléfono no se parte. Ancho mínimo 900 px (sin web) / 1040 px (con web).
+
 ## 15/12/2026
 
 - **Cambio — pie de protección de datos en los emails de prospección** (Ysst: «Yes, go ahead», tras ver el pie de otro email en frío). RGPD art. 14: en el primer email a quien no nos dio sus datos hay que decir quién los trata, de dónde salen, para qué, la base legal (interés legítimo, art. 19 LOPDGDD) y cómo ejercer los derechos. No cambia el riesgo de LSSI art. 21 (email comercial no pedido), que sigue asumido.
