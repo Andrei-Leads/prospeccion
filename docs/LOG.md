@@ -18,6 +18,31 @@
 
 ## 13/12/2026
 
+- **Base de datos:** migración `20261213100000_clientes.sql` aplicada en Supabase (producción incluida; Ysst: «Go ahead with all»). Solo añade tablas, vista y funciones. Serie de facturas: la siguiente es la 2026-62 (live y test).
+
+- **Código — webhook de Stripe y «Clientes», arreglos de la revisión** (`docs/clientes.md`; migración sin cambios):
+  - Vincular a mano un cliente de Stripe desde «Sin asignar» sustituye al cliente manual (o de pago único) del lead, como ya hacía el webhook: un solo cliente vigente y una sola cuota en el MRR.
+  - El gráfico «MRR a fin de mes» excluye «Sin asignar» y sustituidos, como la cifra del MRR.
+  - Cuota siempre mensual: la factura usa el intervalo del precio (o `planes.ts`) y resta los descuentos de la línea; si no sabe el intervalo, no toca la cuota. Una suscripción con descuento no la devuelve al precio de lista.
+  - Una cancelación pedida en impago se guarda; al pagar, vuelve a «cancela». Un pago suelto fallido ya no deja en impago a un suscrito.
+  - Evento del otro modo (live/test): 200 `ignorado` en vez de 400 (Stripe no lo reintenta días ni desactiva el endpoint); no se guarda.
+  - Pagos asíncronos: un checkout `unpaid` no crea cliente ni alta; lo completa `async_payment_succeeded`; `async_payment_failed` solo deja una nota.
+  - Un evento que casa con un cliente sustituido se aplica al que lo sustituye (antes podía violar `clientes_sustituido_check` y dar 500 en bucle).
+
+- **Código — app «Clientes», repaso de calidad** (todas las pantallas a 1440 y 390, claro y oscuro, casos extremos y teclado):
+  - Los cobros de un cliente «Sin asignar» ya no salen en «Facturas pendientes» ni en su contador ni en «Para hacer» hasta vincularlos (en «Cobros» ya tenían «Vincular»; así está en el canvas).
+  - «Webs»: tras «Despublicar», primero las de clientes que cancelan o no pagan.
+  - Ficha del lead (CRM): `md:hidden` / `max-md:hidden` no podían con el `display` en línea; en escritorio salían la cabecera y la barra «Resultado» del móvil, y en el móvil la columna de resultado siempre abierta. Ahora con `!`.
+  - Diálogos de Clientes (añadir, factura, ficha): al cerrarlos, el foco vuelve al botón que los abrió.
+  - «Para hacer»: un nombre muy largo se corta con «…» en escritorio. «Impagos»: el botón ya no toca el borde. Ficha del cliente: «Dueño» en lugar de «Nombre», como en el canvas.
+
+- **Código — app «Clientes», fase 1 (frontend)** en la rama `claude/project-thread-m1zgqe`, sobre el backend ya hecho (`docs/clientes.md`). Diseño del canvas de Claude Design, filas «CLIENTES · …».
+  - Dos zonas aisladas con grupos de rutas: `src/app/(crm)/` (las páginas de siempre, mismas URL) y `src/app/(clientes)/` (`/clientes/…`), cada una con su `layout.tsx` (su barra lateral) y su `error.tsx` («Algo ha fallado en Clientes / en el CRM», con «Reintentar» y el enlace a la otra app). El layout raíz se queda con proveedores, avisos, buscador y login.
+  - Selector de apps arriba de la barra (opción 1A) en las dos apps y en la hoja «Más» del móvil. Cada app vuelve a su última página (en este navegador). **Atajos Alt+1 / Alt+2** (⌥1 / ⌥2 en Mac) en lugar de Ctrl/⌘+1/2, que Chrome reserva para las pestañas; no saltan con el foco en un campo de texto. Punto rojo: en el CRM, lo urgente de Clientes; en Clientes, lo vencido de «Hoy».
+  - Barra de Clientes (abierta, contraída y barra inferior del móvil) con contadores de `/api/clientes/menu` (nuevo). Pantallas de fase 2 y 3 provisionales («En construcción»).
+  - «Resumen» (`/clientes`): cifras, «Para hacer» (una acción por fila, lo rojo primero), MRR de 12 meses, últimos movimientos, salud de Stripe y primeros pasos sin clientes. «Marcar despublicada» por acción de servidor; «Copiar enlace para cambiar tarjeta» usa `ENLACE_PORTAL` de `src/lib/clientes/planes.ts` (**vacío: hay que poner el enlace del portal de clientes de Stripe**); el mensaje de bienvenida se edita en el mismo archivo.
+  - `consultas.ts`: `contadoresMenu()` devuelve también `activos`; en `paraHacer()`, el impago trae `intentos` y «Cancela pronto» el `leadKey` (para «Llamar» → ficha del lead).
+
 - **Cambio — Lista Robinson para las llamadas** (Ysst: ya adherido a la Lista Robinson como empresa; quiere comprobar todos los leads, que los que figuren no salgan en la app ni se puedan llamar, y que cada scraping nuevo lo tenga en cuenta, con SOP). Rama `claude/project-thread-av91aj`, montada sobre la del rediseño v2 (`claude/project-thread-tc5p8a`, PR 19) porque toca los mismos archivos.
   - **Datos (listarobinson.es/empresas):** una consulta vale 1 mes; tarifa bonificada gratis hasta 30.000 consultas al año. 3.622 leads, 3.489 con teléfono.
   - **Decisiones de Ysst:** nada programado (sin cron): un comando que lanza él, ahora con toda la base y luego en cada sesión de scraping. Con la consulta caducada (más de 30 días), el lead **sigue** en las listas y la ficha avisa (opción «Only warn, don't hide»).

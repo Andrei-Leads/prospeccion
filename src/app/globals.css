@@ -2,6 +2,7 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @import "./v2.css";
+@import "./clientes.css";
 
 @custom-variant dark (&:is(.dark *));
 

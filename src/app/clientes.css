@@ -1,0 +1,106 @@
+/*
+ * App «Clientes» y selector de apps (13/12/2026). Clases del lienzo
+ * «Prospección CRM · rediseño v2» (hoja `clientes.css` de Claude Design) con
+ * los mismos nombres. Colores solo con los tokens `--f-*` de v2.css.
+ *
+ * Diferencias con la hoja del lienzo:
+ *   · los hover van dentro de `@media (hover: hover)` (la hoja de componentes
+ *     lo pide; el CSS del lienzo no lo hacía);
+ *   · los iconos son de lucide (componente `Ic`), no máscaras `.ic-*`;
+ *   · los enlaces con forma de botón o ítem llevan `plain` (v2.css colorea
+ *     todos los `a` de `.app` salvo `.nav`, `.btn`, `.row` y `.plain`).
+ */
+
+@layer components {
+  /* ───────── Selector de apps ───────── */
+  .swb { display: flex; align-items: center; gap: 9px; height: 38px; padding: 0 8px; border-radius: 6px; background: none; border: 1px solid transparent; color: var(--f-tinta); font: 600 14px var(--font-geist), system-ui, sans-serif; cursor: pointer; flex: 1; min-width: 0; text-align: left; position: relative; transition: background .15s, transform .1s; -webkit-tap-highlight-color: transparent; }
+  .swb:active { transform: scale(.97); }
+  .swb[aria-expanded='true'] { background: var(--f-alto-2); }
+  .appic { width: 24px; height: 24px; border-radius: 5px; display: inline-flex; align-items: center; justify-content: center; background: var(--f-alto-2); border: 1px solid var(--f-linea-2); color: var(--f-tinta); flex: none; position: relative; }
+  .appic.on { background: var(--f-tinta); color: var(--f-lienzo); border-color: var(--f-tinta); }
+  .rdot { position: absolute; width: 8px; height: 8px; border-radius: 50%; background: var(--f-no); box-shadow: 0 0 0 2px var(--f-barra); }
+  .swm { position: fixed; z-index: 70; width: 276px; padding: 6px; display: flex; flex-direction: column; gap: 2px; transform-origin: top left; }
+  .swi { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; column-gap: 10px; row-gap: 1px; align-items: center; padding: 8px; border-radius: 6px; color: var(--f-tinta) !important; text-decoration: none !important; font-size: 14px; font-weight: 500; outline: none; }
+  .swi.foc { background: var(--f-alto); }
+  .swi small { grid-column: 2 / 4; font-size: 12px; font-weight: 400; color: var(--f-tenue); }
+
+  .nav .bd { margin-left: auto; font: 600 10px/1 var(--font-geist-mono), ui-monospace, monospace; color: var(--f-lienzo); background: var(--f-no); border-radius: 9px; padding: 3px 6px; }
+  .nav .n + .bd { margin-left: 6px; }
+
+  /* Ítems grandes de la hoja «Más» del móvil (lienzo Movil). */
+  .big { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; gap: 2px 12px; align-items: center; padding: 12px; border-radius: 8px; min-height: 56px; text-decoration: none !important; color: var(--f-tinta) !important; -webkit-tap-highlight-color: transparent; }
+  .big small { grid-column: 2; font-size: 12px; color: var(--f-tenue); }
+  .tab { background: none; border: 0; font-family: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .td { width: 6px; height: 6px; border-radius: 50%; background: var(--f-no); position: absolute; top: 8px; left: 56%; }
+
+  /* ───────── Estados de cliente ───────── */
+  .est { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; white-space: nowrap; line-height: 1; }
+  .est::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: currentColor; flex: none; }
+  .est.si { color: var(--f-si); } .est.ojo { color: var(--f-ojo); } .est.no { color: var(--f-no); } .est.ne { color: var(--f-neutro); }
+  .est.un { color: var(--f-enlace); border: 1px solid var(--f-enlace); border-radius: 4px; padding: 3px 6px; }
+  .est.un::before { display: none; }
+  .src { display: inline-flex; align-items: center; height: 16px; font: 500 10px/1 var(--font-geist-mono), ui-monospace, monospace; padding: 0 5px; border-radius: 3px; border: 1px solid var(--f-linea-2); color: var(--f-tenue); white-space: nowrap; }
+  .num { font-family: var(--font-geist-mono), ui-monospace, monospace; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+  .tb th.num { text-align: right; }
+
+  /* ───────── Piezas ───────── */
+  .st { padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .st .v { font: 500 28px/1.05 var(--font-geist-mono), ui-monospace, monospace; font-variant-numeric: tabular-nums; letter-spacing: -.02em; color: var(--f-tinta); }
+  .st .s { font: 12px var(--font-geist-mono), ui-monospace, monospace; color: var(--f-tenue); }
+  .todo { display: grid; grid-template-columns: 8px minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--f-linea); }
+  .todo:last-child { border-bottom: 0; }
+  .todo .t { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; min-width: 0; font-size: 14px; }
+  .todo .m { font: 12px var(--font-geist-mono), ui-monospace, monospace; color: var(--f-tenue); }
+  .todo .sm-sep { display: none; }
+  /* Escritorio: una sola línea; un nombre muy largo se corta con «…» (como en las tablas). */
+  @media (min-width: 768px) {
+    .todo .t { flex-wrap: nowrap; }
+    .todo .t > span { flex-shrink: 0; white-space: nowrap; }
+  }
+  /* Móvil (lienzo Movil): texto arriba, la acción a todo el ancho debajo. */
+  @media (max-width: 767px) {
+    .todo { grid-template-columns: 8px minmax(0, 1fr); gap: 8px 10px; padding: 12px 14px; align-items: baseline; }
+    .todo .t { display: block; }
+    .todo .t > b { white-space: normal; }
+    .todo .sm-sep { display: inline; }
+    .todo .m { display: block; margin-top: 1px; }
+    .todo > .btn { grid-column: 1 / -1; height: 40px; width: 100%; }
+  }
+  .banner { display: flex; flex-wrap: wrap; gap: 10px 12px; align-items: flex-start; padding: 12px 14px; border-radius: 6px; border: 1px solid var(--f-linea-2); background: var(--f-alto); font-size: 14px; }
+  .banner.ojo { border-color: var(--f-ojo-linea); background: var(--f-ojo-fondo); }
+  .banner.no { border-color: var(--f-no-linea); background: var(--f-no-fondo); }
+  .banner.si { border-color: var(--f-si-linea); background: var(--f-si-fondo); }
+  .kv { display: grid; grid-template-columns: 118px minmax(0, 1fr) auto; gap: 6px 10px; align-items: center; font-size: 13px; }
+  .kv dt { color: var(--f-tenue); } .kv dd { margin: 0; min-width: 0; }
+  .split { display: inline-flex; position: relative; }
+  .split > .btn:first-child { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+  .split > .btn + .btn { border-top-left-radius: 0; border-bottom-left-radius: 0; border-left-color: var(--f-linea); margin-left: -1px; padding: 0; width: 34px; }
+  .split > .btn.p + .btn.p { border-left: 1px solid var(--f-tinta-3); }
+  .split > .btn:active { transform: scale(.97); }
+  .ch { display: flex; flex-direction: column; gap: 6px; }
+  .bar { background: var(--f-alto-3); border-radius: 3px 3px 0 0; min-height: 2px; }
+  .bar.cur { background: var(--f-tinta-2); }
+  .ph-h { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+  .cell2 { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .mi { display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 10px; border-radius: 5px; font-size: 13px; color: var(--f-tinta) !important; text-decoration: none !important; background: none; border: 0; width: 100%; text-align: left; cursor: pointer; }
+  .mi.foc { background: var(--f-alto); }
+  .tip { position: absolute; z-index: 20; padding: 6px 8px; border-radius: 5px; background: var(--f-tinta); color: var(--f-lienzo); font-size: 12px; white-space: nowrap; box-shadow: var(--f-sombra); pointer-events: none; }
+  .fld { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--f-tenue); }
+  .fld .inp { font-size: 14px; color: var(--f-tinta); }
+
+  /* Los `.btn` que son enlaces (con `plain`) conservan el color del botón. */
+  .app a.btn.plain { color: var(--f-tinta); }
+  .app a.btn.p.plain { color: var(--f-lienzo); }
+  .app a.btn.g.plain { color: var(--f-tinta-2); }
+}
+
+@media (hover: hover) {
+  .swb:hover { background: var(--f-alto); }
+  .swb[aria-expanded='true']:hover { background: var(--f-alto-2); }
+  .swi:hover, .mi:hover { background: var(--f-alto); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .swb, .btn { transition: none; }
+  .swb:active, .split > .btn:active, .btn:active { transform: none; }
+}

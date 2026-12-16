@@ -1,0 +1,89 @@
+/*
+ * Clientes, fase 3 (13/12/2026): Cobros, Sin asignar, Impagos, Facturas, Webs
+ * y Ajustes (lienzos del mismo nombre). Solo lo que no está ya en v2.css ni
+ * en clientes.css. Colores solo con los tokens `--f-*`.
+ */
+
+@layer components {
+  /* Tablas: en el móvil se desplazan en horizontal dentro de su tarjeta. */
+  .tbw { overflow-x: auto; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
+  @media (max-width: 767px) {
+    .tbw > .tb:not(.tbm) { min-width: var(--tb-min, 720px); }
+    .tbw > .tb th:first-child, .tbw > .tb td:first-child { padding-left: 14px; }
+    /* `.tbm`: en el móvil cada fila es un bloque (lo principal arriba, la acción a todo el ancho). */
+    .tbm thead { display: none; }
+    .tbm, .tbm tbody { display: block; }
+    .tbm caption { display: block; }
+    .tbm tr { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 12px 14px; border-bottom: 1px solid var(--f-linea); }
+    .tbm tbody tr:last-child { border-bottom: 0; }
+    .tbm td { display: block; padding: 0 !important; border: 0 !important; max-width: 100%; min-width: 0; text-align: left !important; background: none !important; }
+    .tbm td.m-1 { order: -1; flex-basis: 100%; font-size: 14px; }
+    .tbm td.m-0 { display: none; }
+    .tbm td.m-acc { flex-basis: 100%; }
+    .tbm td.m-acc .btn.p, .tbm td.m-acc > .btn { width: 100%; height: 40px; }
+    .tbm td.m-acc > div { display: flex !important; width: 100%; }
+    .tbm td.m-acc > div > .btn.p { flex: 1; }
+    .tbm td.m-acc > div > .btn.ico { height: 40px; width: 40px; }
+    .tbm .fila-no { background: var(--f-no-fondo); }
+  }
+  .tb td > a.nom { display: block; color: var(--f-tinta); font-weight: 600; text-decoration: none; }
+  .tb .fila-no td { background: var(--f-no-fondo); }
+
+  /* Cabecera de página: título + texto + acciones. */
+  .cab { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+  .cab h1 { font-size: 22px; font-weight: 600; }
+  @media (max-width: 767px) { .cab h1 { font-size: 24px; } }
+
+  /* Selector de mes «‹ dic 2026 ›». */
+  .mes { display: flex; align-items: center; gap: 4px; margin-left: 6px; }
+  .mes > span { font-size: 14px; min-width: 74px; text-align: center; }
+  .mes .btn[aria-disabled='true'] { pointer-events: none; }
+
+  /* Sin asignar: lista de candidatos y resultados de búsqueda. */
+  .sug { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; border: 1px solid var(--f-linea); border-radius: 6px; }
+  .sug > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; padding: 10px 12px; border-bottom: 1px solid var(--f-linea); }
+  .sug > li:last-child { border-bottom: 0; }
+  .sug .razon { font-size: 12px; overflow-wrap: anywhere; }
+  .sa-izq { flex: 1 1 320px; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; border-right: 1px solid var(--f-linea); min-width: 0; }
+  .sa-der { flex: 2 1 420px; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  @media (max-width: 767px) {
+    .sa-izq { border-right: 0; border-bottom: 1px solid var(--f-linea); padding: 14px; }
+    .sa-der { padding: 14px; }
+    .sug > li { grid-template-columns: minmax(0, 1fr); }
+    .sug > li > .btn { width: 100%; height: 40px; }
+  }
+
+  /* Aviso con «Deshacer» y cuenta atrás (lienzo SinAsignar, toast). */
+  .toast { display: flex; align-items: center; gap: 10px; padding: 10px 12px; font-size: 13px; color: var(--f-tinta); width: max-content; max-width: min(600px, calc(100vw - 32px)); position: relative; left: 50%; translate: -50% 0; }
+  /* Sonner da a cada aviso 356 px: el nuestro se centra sobre ese hueco y puede ser más ancho. */
+
+  /* Vacío: icono + título + frase, centrado en una tarjeta. */
+  .vacio { padding: 40px 20px; text-align: center; display: flex; flex-direction: column; gap: 6px; align-items: center; }
+
+  /* Diálogo «Emitir factura». */
+  .dlg-scrim { position: fixed; inset: 0; z-index: 60; }
+  .dlg { position: fixed; z-index: 61; top: 70px; left: 50%; width: min(580px, calc(100vw - 24px)); max-height: calc(100dvh - 90px); overflow-y: auto; translate: -50% 0; padding: 22px; display: flex; flex-direction: column; gap: 14px; outline: none; transform-origin: 50% 30%; transition: opacity .2s, transform .2s cubic-bezier(.2, .8, .2, 1); }
+  .dlg[data-starting-style], .dlg[data-ending-style] { opacity: 0; transform: scale(.96); }
+  .dlg[data-ending-style] { transition-duration: .15s; }
+  .dlg-scrim { transition: opacity .2s; }
+  .dlg-scrim[data-starting-style], .dlg-scrim[data-ending-style] { opacity: 0; }
+  @media (max-width: 767px) {
+    .dlg { top: auto; bottom: 0; left: 0; translate: none; width: 100%; max-height: 92dvh; border-radius: 12px 12px 0 0; padding: 18px 16px calc(16px + env(safe-area-inset-bottom)); }
+    .dlg .dlg-campos { grid-template-columns: minmax(0, 1fr) !important; }
+    .dlg .inp { font-size: 16px; height: 40px; }
+    .dlg-acc > .btn { flex: 1; }
+  }
+  .datos-fac { border: 1px solid var(--f-linea); border-radius: 6px; background: var(--f-campo); }
+  .datos-fac .kv { grid-template-columns: 128px minmax(0, 1fr); }
+  .datos-fac dd { overflow-wrap: anywhere; }
+}
+
+@media (hover: hover) {
+  .tb td > a.nom:hover { text-decoration: underline; }
+  .sug > li:hover { background: var(--f-alto); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dlg, .dlg-scrim { transition: opacity .15s; }
+  .dlg[data-starting-style], .dlg[data-ending-style] { transform: none; }
+}

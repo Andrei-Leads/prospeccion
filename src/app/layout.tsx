@@ -1,13 +1,11 @@
 import type { Metadata } from 'next'
 import { Geist, Geist_Mono, IBM_Plex_Mono } from 'next/font/google'
 import './globals.css'
-import { salir } from './login/acciones'
 import { usuarioActual } from '@/lib/supabase/servidor'
 import { Toaster } from '@/components/ui/sonner'
 import { ProveedorTema } from '@/components/tema/proveedor'
 import { BotonTema } from '@/components/tema/boton-tema'
 import { Buscador } from '@/components/buscar/buscador'
-import { Sidebar } from '@/components/v2/sidebar'
 
 // El diseño usa IBM Plex Mono para todo lo que es dato (teléfono, horas,
 // identificadores) y una pila de palo seco del sistema para el texto.
@@ -36,12 +34,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body className="bg-f-lienzo text-f-tinta antialiased">
         <ProveedorTema>
           {usuario ? (
-            // Rediseño v2 (12/12/2026): barra lateral fija + la pantalla. En el
-            // móvil la barra pasa abajo (de ahí el hueco inferior).
-            <div className="app flex min-h-dvh overflow-x-clip">
-              <Sidebar usuario={usuario} salir={salir} />
-              <div className="min-w-0 flex-1 max-md:pb-[calc(72px+env(safe-area-inset-bottom))]">{children}</div>
-            </div>
+            // Dos apps (13/12/2026): la barra lateral de cada una va en el
+            // layout de su grupo, `(crm)` y `(clientes)`, con su `error.tsx`.
+            children
           ) : (
             <>
               {children}

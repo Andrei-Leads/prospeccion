@@ -16,6 +16,8 @@ import { hayUsuario } from '@/lib/supabase/servidor'
 import { situacionTicketDeLead } from '@/lib/tickets-db'
 // Ficha v2 (12/12/2026): ticket de cualquier embudo, brief y línea de tiempo.
 import { briefDeLead, lineaDeTiempo, ticketDeLead } from '@/lib/ficha-v2'
+// Su cliente en «Clientes» (fase 4): el chip junto al nombre. Nunca falla.
+import { clienteDeLead } from '@/lib/clientes/crm'
 
 export const dynamic = 'force-dynamic'
 
@@ -42,6 +44,7 @@ export default async function PaginaNegocio({
     ticketDeLead(clave),
     briefDeLead(clave),
     lineaDeTiempo(clave),
+    clienteDeLead(clave),
   ])
   // Si el lead no existe, el resto no se espera (y sus fallos no importan).
   deLaCola.catch(() => {})
@@ -64,7 +67,7 @@ export default async function PaginaNegocio({
   // `?nicho=` acota la cola al oficio que se está trabajando hoy y `?orden=`
   // la reordena igual que la lista, para que «el siguiente» sea siempre la
   // fila de debajo de la que acabas de pinchar.
-  const [[historico, puesto, investigacion, webMejorable, metricas, ticketLead, brief, tiempo], ticket] = await Promise.all([
+  const [[historico, puesto, investigacion, webMejorable, metricas, ticketLead, brief, tiempo, cliente], ticket] = await Promise.all([
     deLaCola,
     ticketDelLead,
   ])
@@ -90,6 +93,7 @@ export default async function PaginaNegocio({
       puesto={puesto}
       estadoInicial={estadoHorario(negocio.horario)}
       relojInicial={ahoraEnMadrid()}
+      cliente={cliente}
     />
   )
 }

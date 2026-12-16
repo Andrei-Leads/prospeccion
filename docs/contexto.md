@@ -58,6 +58,12 @@ Sin grabación en la app (se probó y se quitó). Ysst pega el lead en un chat d
 
 Rama `claude/project-thread-tc5p8a`: diseño del canvas https://claude.ai/artifact/N59P1qCk1NnUirgX7ET2up. «Hoy» en `/`, cola en `/llamar`, tickets Sin web (`tickets.pipeline = 'sin_web'`, etapas Interesado → Videollamada agendada → Demo lista → Videollamada hecha → Oferta enviada → Seguimiento → Cliente / Perdido / En pausa), brief por lead (tabla `briefs`, skill `/resumir-lead`) y «Números» (`/numeros`). Las migraciones `crm_v2`, `briefs` y `motivo_no_responde` ya están aplicadas en Supabase (producción incluida): solo añaden. Detalle en el LOG del 12/12/2026.
 
+## App «Clientes» (13/12/2026, en rama)
+
+Rama `claude/project-thread-m1zgqe` (PR a `main` pendiente de revisión de Ysst). Especificación en [`clientes.md`](clientes.md). Hecho: migración `20261213100000_clientes.sql` (**aplicada en Supabase el 13/12/2026**; solo añade), webhook de Stripe (`/api/stripe/webhook`, sin SDK, firma con `node:crypto`), `src/lib/clientes/`, y todas las pantallas del canvas: grupos `(crm)` y `(clientes)`, selector de apps (Alt+1 / Alt+2), Resumen, Clientes, ficha, Cobros, Sin asignar, Impagos, Facturas pendientes/emitidas, Webs y Ajustes; en el CRM, chip de cliente y «Copiar enlace de pago» (`client_reference_id=<lead_key>`) en la ficha del lead.
+
+Para que funcione: variables `STRIPE_WEBHOOK_SECRET` y `STRIPE_MODO` (`live` en Production, `test` en Preview) en Vercel, y el endpoint del webhook en Stripe. Pendiente: portal de clientes live de Stripe y su enlace en `ENLACE_PORTAL` (`src/lib/clientes/planes.ts`); `motivo_fallo` no se rellena; el id del precio live de 100 € de la web.
+
 ## Diseño de la app
 
 Skills de diseño en `.claude/skills/` (Impeccable, las 7 de Emil Kowalski incluida `apple-design`) y Motion 14.14.0, con shadcn/ui primero. **Solo para apps como esta**, nunca para las webs de clientes del repo `kit`. Detalle en `CLAUDE.md`.

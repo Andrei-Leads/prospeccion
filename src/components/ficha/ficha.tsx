@@ -50,6 +50,8 @@ import type { WebMejorable } from '@/lib/web-mejorable'
 import { baseLista, leerSeccion } from '@/lib/seccion'
 import type { Ticket } from '@/lib/tickets'
 import { BotonTicket } from '@/components/tickets/boton-ticket'
+import { ChipCliente, EnlacePago } from './pago-cliente'
+import type { ClienteDeLead } from '@/lib/clientes/crm'
 
 const numero = new Intl.NumberFormat('es-ES')
 const conUnDecimal = new Intl.NumberFormat('es-ES', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
@@ -164,6 +166,7 @@ export function Ficha({
   puesto: puestoDelServidor,
   estadoInicial,
   relojInicial,
+  cliente = null,
 }: {
   negocio: Negocio
   /** Ya no se pinta aparte: va en la línea de tiempo. Se acepta por compatibilidad. */
@@ -181,6 +184,8 @@ export function Ficha({
   puesto: PuestoEnCola
   estadoInicial: EstadoHorario
   relojInicial: { dia: Dia; hora: string }
+  /** Su cliente en «Clientes», si lo tiene (chip junto al nombre). */
+  cliente?: ClienteDeLead | null
 }) {
   const router = useRouter()
   // El puesto se congela con la carga inicial: guardar saca al lead de la cola
@@ -275,7 +280,7 @@ export function Ficha({
     <main style={{ minWidth: 0 }}>
       {/* ------------------------------------------- Barra de la cola */}
       <div
-        className="max-md:hidden"
+        className="max-md:hidden!"
         style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '10px 16px', padding: '10px 24px', borderBottom: '1px solid var(--f-linea)', background: 'var(--f-barra)' }}
       >
         <Link href={lista} className="btn g sm">
@@ -316,7 +321,7 @@ export function Ficha({
 
       {/* Cabecera móvil (lienzo «Ficha móvil») */}
       <header
-        className="md:hidden"
+        className="md:hidden!"
         style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 12px', borderBottom: '1px solid var(--f-linea)', background: 'var(--f-barra)' }}
       >
         <Link href={lista} className="btn g ico" aria-label="Volver" style={{ width: 40, height: 40 }}>
@@ -359,7 +364,7 @@ export function Ficha({
         {negocio.telefonoE164 && negocio.robinson.estado !== 'en_robinson' && (
           <a
             href={`tel:+${negocio.telefonoE164}`}
-            className="btn md:hidden"
+            className="btn md:hidden!"
             style={{ height: 'auto', padding: '14px 16px', flexDirection: 'column', alignItems: 'flex-start', gap: 4, background: 'var(--f-llamada)' }}
           >
             <span className="mono" style={{ fontSize: 28, fontWeight: 500 }}>{negocio.telefono ?? `+${negocio.telefonoE164}`}</span>
@@ -394,11 +399,11 @@ export function Ficha({
                 <div className="t2" style={{ fontSize: 13 }}>{v.sub}</div>
               </div>
               {v.enlace && (
-                <a href={v.enlace} target="_blank" rel="noopener noreferrer" className="mono max-md:hidden" style={{ marginLeft: 'auto', fontSize: 13, whiteSpace: 'nowrap' }}>
+                <a href={v.enlace} target="_blank" rel="noopener noreferrer" className="mono max-md:hidden!" style={{ marginLeft: 'auto', fontSize: 13, whiteSpace: 'nowrap' }}>
                   {sinEsquema(v.enlace)} ↗
                 </a>
               )}
-              <span className="mono md:hidden" style={{ marginLeft: 'auto', textAlign: 'right', fontSize: 12 }}>
+              <span className="mono md:hidden!" style={{ marginLeft: 'auto', textAlign: 'right', fontSize: 12 }}>
                 <span style={{ color: `var(--f-${tonoH === 'neutro' ? 'tenue' : tonoH})` }}>●</span> {etiquetaEstado}
                 <br />
                 <span className="tn" style={{ fontSize: 11 }}>{detalleCorto(estado)}</span>
@@ -407,7 +412,10 @@ export function Ficha({
 
             {/* Identidad */}
             <div className="card" style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 8 }}>
-              <h1 style={{ fontSize: 26, fontWeight: 600, letterSpacing: '-0.01em' }}>{negocio.nombre}</h1>
+              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px 12px' }}>
+                <h1 style={{ fontSize: 26, fontWeight: 600, letterSpacing: '-0.01em' }}>{negocio.nombre}</h1>
+                <ChipCliente cliente={cliente} />
+              </div>
               <div className="t2" style={{ display: 'flex', flexWrap: 'wrap', gap: '6px 16px', fontSize: 13 }}>
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                   <Ic n="pin" t="s" className="tn" />
@@ -615,19 +623,20 @@ export function Ficha({
             className={
               hoja
                 ? 'max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:z-40 max-md:max-h-[92dvh] max-md:overflow-auto max-md:rounded-t-[14px] max-md:bg-f-panel max-md:p-3 max-md:pb-7'
-                : 'max-md:hidden'
+                : 'max-md:hidden!'
             }
             style={{ flex: '1 1 400px', maxWidth: 440, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 12 }}
           >
             {hoja && (
-              <div className="md:hidden" style={{ display: 'flex', alignItems: 'center' }}>
+              <div className="md:hidden!" style={{ display: 'flex', alignItems: 'center' }}>
                 <h2 style={{ fontSize: 17, fontWeight: 600 }}>Resultado</h2>
                 <button type="button" className="btn g ico" aria-label="Cerrar" onClick={() => setHoja(false)} style={{ marginLeft: 'auto', width: 40, height: 40 }}>
                   <Ic n="x" />
                 </button>
               </div>
             )}
-            <div className="card max-md:hidden" style={{ padding: '12px 14px', display: 'flex', alignItems: 'center', gap: 12 }}>
+            <EnlacePago leadKey={negocio.leadKey} nombre={negocio.nombre} />
+            <div className="card max-md:hidden!" style={{ padding: '12px 14px', display: 'flex', alignItems: 'center', gap: 12 }}>
               <span className={tonoH === 'neutro' ? 'dot' : `dot ${tonoH}`} style={{ width: 10, height: 10 }} />
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontSize: 18, fontWeight: 600, color: tonoH === 'neutro' ? 'var(--f-tinta-2)' : `var(--f-${tonoH})` }}>{etiquetaEstado}</div>
@@ -652,12 +661,12 @@ export function Ficha({
         </div>
       </div>
 
-      {hoja && <div className="scrim md:hidden" style={{ position: 'fixed', inset: 0, zIndex: 39 }} onClick={() => setHoja(false)} />}
+      {hoja && <div className="scrim md:hidden!" style={{ position: 'fixed', inset: 0, zIndex: 39 }} onClick={() => setHoja(false)} />}
 
       {/* Barra inferior móvil */}
       {!hoja && (
         <div
-          className="md:hidden"
+          className="md:hidden!"
           style={{ position: 'fixed', left: 0, right: 0, bottom: 'calc(72px + env(safe-area-inset-bottom))', zIndex: 30, padding: '10px 12px', background: 'var(--f-barra)', borderTop: '1px solid var(--f-linea)', display: 'flex', gap: 8 }}
         >
           <button type="button" className="btn p lg" style={{ flex: 1, height: 48 }} onClick={() => setHoja(true)}>
