@@ -270,6 +270,18 @@ export function PanelLlamada({
       </div>
 
       <div className="card" style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 12 }}>
+        {/* Los botones arriba de su tarjeta (16/12/2026, ysst): guardar sin bajar. */}
+        <div style={{ display: 'flex', gap: 8 }}>
+          <button type="button" className="btn lg" style={{ flex: 1 }} disabled={(!elegido && !armado) || guardando} onClick={() => guardar(false)}>
+            {guardando ? 'Guardando…' : 'Guardar'}
+          </button>
+          {!salidaArmada && enlaceSiguiente && (
+            <button type="button" className="btn p lg" style={{ flex: 1.4 }} disabled={!elegido || guardando} onClick={() => guardar(true)}>
+              Guardar y →
+              <span className="kbd" style={{ color: 'inherit', borderColor: 'currentColor', opacity: 0.6 }}>⌘ ↵</span>
+            </button>
+          )}
+        </div>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
           <span className="sh" style={{ margin: 0 }}>Canal</span>
           <div className="seg" role="group" aria-label="Canal">
@@ -358,17 +370,6 @@ export function PanelLlamada({
             )}
           </div>
         )}
-        <div style={{ display: 'flex', gap: 8 }}>
-          <button type="button" className="btn lg" style={{ flex: 1 }} disabled={(!elegido && !armado) || guardando} onClick={() => guardar(false)}>
-            {guardando ? 'Guardando…' : 'Guardar'}
-          </button>
-          {!salidaArmada && enlaceSiguiente && (
-            <button type="button" className="btn p lg" style={{ flex: 1.4 }} disabled={!elegido || guardando} onClick={() => guardar(true)}>
-              Guardar y →
-              <span className="kbd" style={{ color: 'inherit', borderColor: 'currentColor', opacity: 0.6 }}>⌘ ↵</span>
-            </button>
-          )}
-        </div>
       </div>
 
       {cajon && (

@@ -350,16 +350,6 @@ export function Ficha({
       </header>
 
       <div className="max-md:!p-3 max-md:!pb-24" style={{ maxWidth: 1280, margin: '0 auto', padding: '20px 24px 40px', display: 'flex', flexDirection: 'column', gap: 16 }}>
-        <BriefLead
-          leadKey={negocio.leadKey}
-          nombre={negocio.nombre}
-          ciudad={negocio.ciudad}
-          conWeb={conWebLead}
-          ticket={ticketLead}
-          brief={brief}
-          proximo={proximo}
-        />
-
         {/* Móvil: el número en el flujo, como en el lienzo */}
         {negocio.telefonoE164 && negocio.robinson.estado !== 'en_robinson' && (
           <a
@@ -659,6 +649,17 @@ export function Ficha({
             />
           </div>
         </div>
+
+        {/* El resumen va al final (16/12/2026, ysst): arriba estorbaba para guardar sin bajar. */}
+        <BriefLead
+          leadKey={negocio.leadKey}
+          nombre={negocio.nombre}
+          ciudad={negocio.ciudad}
+          conWeb={conWebLead}
+          ticket={ticketLead}
+          brief={brief}
+          proximo={proximo}
+        />
       </div>
 
       {hoja && <div className="scrim md:hidden!" style={{ position: 'fixed', inset: 0, zIndex: 39 }} onClick={() => setHoja(false)} />}
