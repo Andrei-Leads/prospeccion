@@ -2,6 +2,10 @@
 
 > Lo relevante que cambia o se decide en Prospección, con fecha. Lo más nuevo, arriba. Cada sesión añade aquí sus cambios y decisiones; el estado actual resumido está en [`contexto.md`](contexto.md).
 
+## 17/12/2026
+
+- **Lead Beguer Carpinteros (Antonio, Santa Coloma de Gramenet) interesado:** videollamada el lunes 21/12 a las 17:00 (evento en Google Calendar con aviso 1 h antes); lo decide con su hermano. Demo preparada fuera de este repo con el template `carpinteria-madera-4` «Galería» y **solo fotos de IA** (Ysst: su ficha no tiene fotos), como galería «Piezas», sin trabajos inventados. Servicios, WhatsApp, email, NIF y zonas provisionales hasta hablar con él.
+
 ## 16/12/2026
 
 - **Stripe en live** (Ysst): endpoint live `we_1UnNTMPWbSNeoAknx6hdwbD5` (7 eventos) → producción, con su secreto y `STRIPE_MODO=live` en Vercel. **Portal de clientes live** configurado (Ysst: «Go ahead»): cancelar al final del mes pagado, sin prorrateo ni reembolso, motivo de baja; cambiar tarjeta; ver recibos; editar nombre, email, dirección, teléfono y NIF; sin pausa ni cambio de plan; página de acceso activada y privacidad andreileads.com/privacidad. Su enlace va en `ENLACE_PORTAL` (`planes.ts`).
