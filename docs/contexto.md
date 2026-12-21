@@ -2,7 +2,7 @@
 
 > Foto del estado del proyecto para el agente que trabaje aquí (local o en la nube). Se actualiza cuando cambia el contexto. El historial de cambios y decisiones está en [`LOG.md`](LOG.md).
 >
-> Última actualización: 13/12/2026.
+> Última actualización: 21/12/2026.
 
 ## Negocio y objetivo
 
@@ -63,6 +63,12 @@ Rama `claude/project-thread-tc5p8a`: diseño del canvas https://claude.ai/artifa
 Rama `claude/project-thread-m1zgqe` (PR a `main` pendiente de revisión de Ysst). Especificación en [`clientes.md`](clientes.md). Hecho: migración `20261213100000_clientes.sql` (**aplicada en Supabase el 13/12/2026**; solo añade), webhook de Stripe (`/api/stripe/webhook`, sin SDK, firma con `node:crypto`), `src/lib/clientes/`, y todas las pantallas del canvas: grupos `(crm)` y `(clientes)`, selector de apps (Alt+1 / Alt+2), Resumen, Clientes, ficha, Cobros, Sin asignar, Impagos, Facturas pendientes/emitidas, Webs y Ajustes; en el CRM, chip de cliente y «Copiar enlace de pago» (`client_reference_id=<lead_key>`) en la ficha del lead.
 
 Para que funcione: variables `STRIPE_WEBHOOK_SECRET` y `STRIPE_MODO` (`live` en Production, `test` en Preview) en Vercel, y el endpoint del webhook en Stripe. En live desde el 16/12/2026 (endpoint y portal de clientes configurados). Pendiente: `motivo_fallo` no se rellena; el id del precio live de 100 € de la web.
+
+## Paso a cliente (21/12/2026, propuesta)
+
+Cuando un ticket llega a **Cliente** (a mano o por el webhook de Stripe), su web tiene que pasar de demo a web real: `seo.indexar: true` y `seo.url` definitivo, repo **privado**, proyecto en **Vercel Pro**, arreglo del **falso 404** (`ensureStatic = "navigation"`), core y `next` al día, nada ficticio y comprobaciones del paso 12 de `kit/docs/nuevo-cliente.md`. Lista completa, quién hace cada paso y disparador propuesto en [`paso-a-cliente.md`](paso-a-cliente.md).
+
+Ysst quiere que se haga **solo** al pasar a Cliente. Propuesta recomendada (sin confirmar, no construida): trigger en `tickets` → tarea `paso_a_cliente` en `tareas_claude` → Edge Function → tarea programada de Claude Code con disparador por API. Si quedan datos ficticios o fotos de ejemplo, Claude no indexa y avisa.
 
 ## Diseño de la app
 
