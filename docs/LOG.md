@@ -2,6 +2,12 @@
 
 > Lo relevante que cambia o se decide en Prospección, con fecha. Lo más nuevo, arriba. Cada sesión añade aquí sus cambios y decisiones; el estado actual resumido está en [`contexto.md`](contexto.md).
 
+## 21/12/2026
+
+- **Decisión — paso a cliente automático** (Ysst: «every time a demo becomes a client, it automatically turns that to true… a trigger that sends a client from a ticket to client, and that trigger to trigger Claude into the workflow»). Lista de puesta en marcha escrita en [`paso-a-cliente.md`](paso-a-cliente.md): `seo.indexar: true`, repo privado, Vercel Pro, falso 404, core al día, comprobaciones y datos de la web en `clientes`. Vercel Pro (pago), dominio/DNS, Search Console y ficha de Google quedan para Ysst.
+  - Disparador **propuesto, sin confirmar**: trigger en `tickets` → `tareas_claude` (`paso_a_cliente`) → Edge Function → tarea programada de Claude Code con disparador por API (experimental). Nada construido ni migrado.
+  - Abierto: analítica en webs de clientes (`nuevo-cliente.md` la pide; el 19/12 se quitó del workflow `/web`).
+
 ## 16/12/2026
 
 - **Stripe en live** (Ysst): endpoint live `we_1UnNTMPWbSNeoAknx6hdwbD5` (7 eventos) → producción, con su secreto y `STRIPE_MODO=live` en Vercel. **Portal de clientes live** configurado (Ysst: «Go ahead»): cancelar al final del mes pagado, sin prorrateo ni reembolso, motivo de baja; cambiar tarjeta; ver recibos; editar nombre, email, dirección, teléfono y NIF; sin pausa ni cambio de plan; página de acceso activada y privacidad andreileads.com/privacidad. Su enlace va en `ENLACE_PORTAL` (`planes.ts`).
