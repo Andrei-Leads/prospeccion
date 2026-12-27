@@ -50,3 +50,7 @@ next-env.d.ts
 .impeccable/live/
 .impeccable/history/
 .impeccable/config.local.json
+
+# wrangler (vigilante, health/watcher)
+.wrangler/
+.dev.vars*
