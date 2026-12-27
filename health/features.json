@@ -71,6 +71,33 @@
       "status": "active"
     },
     {
+      "id": "email",
+      "name": "Email with Zoho",
+      "group": "Email",
+      "level": 1,
+      "why": "If it fails, I can't write to leads from the CRM.",
+      "covers": [
+        "api:/api/tickets/[id]/enviar-email",
+        "service:accounts.zoho.eu",
+        "service:mail.zoho.eu"
+      ],
+      "tests": [
+        "src/lib/__tests__/tickets.test.ts",
+        "src/lib/__tests__/salud.test.ts"
+      ],
+      "live": [
+        {
+          "id": "zoho",
+          "name": "Zoho accepts the key for sending",
+          "type": "health",
+          "part": "zoho",
+          "every": 60
+        }
+      ],
+      "backup": "Send the email from Zoho Mail and press «Marcar como enviado» on the ticket.",
+      "status": "active"
+    },
+    {
       "id": "website-build",
       "name": "Building websites from Git",
       "group": "Websites",
