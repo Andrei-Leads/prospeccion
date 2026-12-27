@@ -42,6 +42,19 @@ export function zohoConfigurado(): boolean {
 
 async function pedirPase(): Promise<string> {
   if (pase && Date.now() < pase.caduca) return pase.token
+  return (await pedirPaseNuevo()).token
+}
+
+/**
+ * ¿Acepta Zoho nuestras claves y dejan enviar? Pide un pase nuevo (sin mirar el
+ * guardado, que taparía una clave revocada) y NO envía nada. La usa `/api/salud`.
+ */
+export async function zohoAcepta(): Promise<boolean> {
+  const { permisos } = await pedirPaseNuevo()
+  return permisos === null || /ZohoMail\.messages\.(CREATE|ALL)/i.test(permisos)
+}
+
+async function pedirPaseNuevo(): Promise<{ token: string; permisos: string | null }> {
   const cuerpo = new URLSearchParams({
     refresh_token: secreto('ZOHO_REFRESH_TOKEN'),
     client_id: secreto('ZOHO_CLIENT_ID'),
@@ -49,7 +62,12 @@ async function pedirPase(): Promise<string> {
     grant_type: 'refresh_token',
   })
   const r = await fetch(CUENTAS, { method: 'POST', body: cuerpo, cache: 'no-store' })
-  const j = (await r.json().catch(() => ({}))) as { access_token?: string; expires_in?: number; error?: string }
+  const j = (await r.json().catch(() => ({}))) as {
+    access_token?: string
+    expires_in?: number
+    scope?: string
+    error?: string
+  }
   if (!r.ok || !j.access_token) {
     console.error('[zoho] token:', r.status, j.error)
     throw new ErrorZoho(
@@ -60,7 +78,7 @@ async function pedirPase(): Promise<string> {
   }
   // Un minuto de margen sobre la hora que da Zoho.
   pase = { token: j.access_token, caduca: Date.now() + Math.max(60, (j.expires_in ?? 3600) - 60) * 1000 }
-  return pase.token
+  return { token: j.access_token, permisos: j.scope ?? null }
 }
 
 /** Envía un email en texto plano. Devuelve el id del mensaje en Zoho, si lo da. */

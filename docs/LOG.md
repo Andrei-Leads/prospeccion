@@ -2,6 +2,15 @@
 
 > Lo relevante que cambia o se decide en Prospección, con fecha. Lo más nuevo, arriba. Cada sesión añade aquí sus cambios y decisiones; el estado actual resumido está en [`contexto.md`](contexto.md).
 
+## 27/12/2026
+
+- **Nuevo — vigilancia con avisos en Slack** (Ysst: pagos con Stripe, emails con Zoho y poder crear webs desde el repo `kit`; aviso solo si algo se rompe, un mensaje diario a las 15:00 y una forma de probarlo a mano). Guía: `health/README.md`. Falta configurarla (secretos y Worker de Cloudflare) y el ensayo.
+  - `health/features.json` (lista única), `health/gate.ts` (la puerta, en cada push) y `health/watcher/` (Worker de Cloudflare cada 5 minutos, base D1, página `status.andreileads.com` con «Test now»).
+  - `GET /api/salud` en la app: sin login, protegida por `SALUD_CLAVE`; solo síes, noes y recuentos.
+  - A las 14:30 el vigilante lanza la «Salud del workflow» de `kit`, que deja de avisar por email.
+- **Decisión — la app sigue en Vercel**; en Cloudflare solo va el vigilante, para que una caída de Vercel no lo calle también.
+- **Regla — la comprobación va antes que el código** en toda función nueva (`CLAUDE.md`).
+
 ## 16/12/2026
 
 - **Stripe en live** (Ysst): endpoint live `we_1UnNTMPWbSNeoAknx6hdwbD5` (7 eventos) → producción, con su secreto y `STRIPE_MODO=live` en Vercel. **Portal de clientes live** configurado (Ysst: «Go ahead»): cancelar al final del mes pagado, sin prorrateo ni reembolso, motivo de baja; cambiar tarjeta; ver recibos; editar nombre, email, dirección, teléfono y NIF; sin pausa ni cambio de plan; página de acceso activada y privacidad andreileads.com/privacidad. Su enlace va en `ENLACE_PORTAL` (`planes.ts`).
