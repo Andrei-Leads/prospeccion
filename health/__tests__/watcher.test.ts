@@ -204,6 +204,15 @@ test('lo que falta por configurar no avisa, pero sale en el mensaje diario', asy
   assert.match(w.slack[0], /🟡[\s\S]*not checked yet: STRIPE_READ_KEY is missing/)
 })
 
+test('al añadir una clave que faltaba, se mira en la pasada siguiente', async () => {
+  const w = world(winter, { STRIPE_READ_KEY: undefined })
+  await w.go(5)
+  w.env.STRIPE_READ_KEY = SECRETS.STRIPE_READ_KEY
+  await w.go(5)
+  const { checks } = await (await w.get('/status.json')).json() as { checks: { id: string; ok: boolean | null }[] }
+  assert.equal(checks.find((c) => c.id === 'stripe-links')!.ok, true)
+})
+
 test('una clave que desaparece es un fallo, no un «arreglado»', async () => {
   const w = world(winter)
   await w.go(60)
