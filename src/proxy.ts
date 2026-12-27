@@ -13,15 +13,16 @@ import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 
 /**
- * Única ruta sin login (13/12/2026): el webhook de Stripe. Stripe no tiene
- * sesión de Supabase; la ruta se protege sola con la firma `Stripe-Signature`
- * (`src/app/api/stripe/webhook/route.ts`). Comparación EXACTA: nada más bajo
- * `/api/stripe/` queda abierto.
+ * Rutas sin login. Comparación EXACTA: nada más bajo ellas queda abierto.
+ *   · `/api/stripe/webhook` (13/12/2026): Stripe no tiene sesión de Supabase;
+ *     la ruta se protege sola con la firma `Stripe-Signature`.
+ *   · `/api/salud` (27/12/2026): la llama el vigilante (`health/README.md`); se
+ *     protege sola con `SALUD_CLAVE` y solo responde síes, noes y recuentos.
  */
-const RUTAS_SIN_LOGIN = new Set(['/api/stripe/webhook'])
+const RUTAS_SIN_LOGIN = new Set(['/api/stripe/webhook', '/api/salud'])
 
 export async function proxy(peticion: NextRequest) {
-  // Antes de tocar las cookies de Supabase: Stripe no manda ninguna.
+  // Antes de tocar las cookies de Supabase: estas rutas no traen ninguna.
   if (RUTAS_SIN_LOGIN.has(peticion.nextUrl.pathname)) return NextResponse.next()
 
   let respuesta = NextResponse.next({ request: peticion })

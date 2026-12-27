@@ -2,7 +2,7 @@
 
 > Foto del estado del proyecto para el agente que trabaje aquí (local o en la nube). Se actualiza cuando cambia el contexto. El historial de cambios y decisiones está en [`LOG.md`](LOG.md).
 >
-> Última actualización: 13/12/2026.
+> Última actualización: 27/12/2026.
 
 ## Negocio y objetivo
 
@@ -20,6 +20,7 @@
 - **Tema:** claro u oscuro según el dispositivo, con botón sol/luna junto a «Salir» (3/12/2026). Colores solo como tokens de `src/app/globals.css` (bloque oscuro en `@theme` y claro en `.light`); nada de hexadecimales en los componentes.
 - **Marcar al móvil desde la nube:** el servidor de Vercel no tiene KDE Connect; el botón usa el ayudante del PC (`herramientas/ayudante-marcar/`, `127.0.0.1:47160`, vía E). Instalación y clave en el README («Desde la app en la nube»).
 - **Contraseña de la base cambiada el 2/12/2026:** hay que actualizarla en `.env.local` del PC y en Bitwarden.
+- **Vigilancia (27/12/2026, pendiente de configurar):** un Worker de Cloudflare mira cada 5 minutos la app, Stripe, Zoho y la creación de webs desde `kit`, y avisa en Slack si algo se rompe y cada día a las 15:00. Guía: [`../health/README.md`](../health/README.md).
 
 ## Incidente con un lead y regla de demos (2/12/2026)
 

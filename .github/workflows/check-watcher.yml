@@ -1,0 +1,43 @@
+# Quién vigila al vigilante: una vez al día abre su página de estado y, si no
+# responde bien, avisa en Slack con su propia copia del secreto.
+# A mano (Actions → Check the watcher → Run workflow) manda un saludo.
+name: Check the watcher
+
+on:
+  schedule:
+    - cron: '17 6 * * *' # GitHub puede tardar varias horas en arrancarlo
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Open the status page and write to Slack
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+          BY_HAND: ${{ github.event_name == 'workflow_dispatch' }}
+        run: |
+          if [ -z "$SLACK_WEBHOOK_URL" ]; then
+            echo "::error::The secret SLACK_WEBHOOK_URL is missing"
+            exit 1
+          fi
+          code=000
+          for i in 1 2 3; do
+            code=$(curl -s -o /dev/null -m 20 -w '%{http_code}' https://status.andreileads.com/status.json || true)
+            [ "$code" = 200 ] && break
+            [ "$i" = 3 ] || sleep 60
+          done
+          text=''
+          if [ "$code" != 200 ]; then
+            text="<!channel> 🔴 *The watcher is not working* (its page answers $code). Nothing is being watched. Open andrei-leads-watcher in Cloudflare."
+          elif [ "$BY_HAND" = true ]; then
+            text='👋 Hello from GitHub. The watcher is running.'
+          fi
+          if [ -n "$text" ]; then
+            printf 'url = "%s"\n' "$SLACK_WEBHOOK_URL" | curl -sf -m 20 --retry 2 -K - -H 'Content-Type: application/json' --data "{\"text\":\"$text\"}" > /dev/null \
+              || { echo '::error::Slack refused the message'; exit 1; }
+          fi
+          [ "$code" = 200 ]

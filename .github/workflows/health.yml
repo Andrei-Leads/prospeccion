@@ -1,0 +1,35 @@
+# La puerta: en cada push, todo lo que hay en el código tiene que estar en
+# health/features.json y los tests tienen que pasar. Ver health/README.md.
+name: Health gate
+
+on:
+  push:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: health-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - name: Everything is on the list
+        run: node health/gate.ts
+      - name: Watcher and gate tests
+        run: node --test health/__tests__/*.test.ts
+      - run: npm ci
+      - name: Types
+        run: npx tsc --noEmit
+      - name: App tests
+        run: npm test

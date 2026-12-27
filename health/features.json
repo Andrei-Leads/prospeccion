@@ -1,0 +1,313 @@
+{
+  "$comment": "Everything that matters and how it is watched. Rules in health/README.md.",
+  "site": "https://prospeccion-two.vercel.app",
+  "ignoredHosts": {
+    "wa.me": "link that I press",
+    "www.google.com": "link that I press",
+    "meet.google.com": "example text",
+    "docs.google.com": "link that I press",
+    "dashboard.stripe.com": "link that I press",
+    "buy.stripe.com": "link that I copy; stripe-links checks it",
+    "billing.stripe.com": "link that I copy",
+    "www.listarobinson.es": "link that I press",
+    "negocio.es": "example text",
+    "status.andreileads.com": "the watcher's own page"
+  },
+  "features": [
+    {
+      "id": "payments",
+      "name": "Stripe payments",
+      "group": "Payments",
+      "level": 1,
+      "why": "If it fails, a client pays and I don't know, or can't pay at all.",
+      "covers": [
+        "api:/api/stripe/webhook",
+        "service:api.stripe.com"
+      ],
+      "tests": [
+        "src/lib/__tests__/stripe-webhook-ruta.test.ts",
+        "src/lib/__tests__/stripe-firma.test.ts",
+        "src/lib/__tests__/stripe-eventos.test.ts",
+        "src/lib/__tests__/salud.test.ts"
+      ],
+      "live": [
+        {
+          "id": "stripe-webhook",
+          "name": "The CRM listens to Stripe",
+          "type": "webhook",
+          "path": "/api/stripe/webhook",
+          "every": 5
+        },
+        {
+          "id": "stripe-errors",
+          "name": "The CRM records payments without errors",
+          "type": "health",
+          "part": "stripe",
+          "every": 60
+        },
+        {
+          "id": "stripe-delivery",
+          "name": "Stripe's messages reach the CRM",
+          "type": "stripe-delivery",
+          "every": 60
+        },
+        {
+          "id": "stripe-links",
+          "name": "Payment links and discounts are on",
+          "type": "stripe-links",
+          "every": 60,
+          "webhook": "https://prospeccion-two.vercel.app/api/stripe/webhook",
+          "links": [
+            "plink_1UmFVKPWbSNeoAkn3Tbwm6G7",
+            "plink_1UmFXrPWbSNeoAknXroxLOrl"
+          ],
+          "codes": [
+            "WEBINCLUIDA",
+            "WEBREFERIDO"
+          ]
+        }
+      ],
+      "backup": "Look at the payments in the Stripe dashboard. Stripe retries its messages for up to 3 days, so fix the CRM within that time.",
+      "status": "active"
+    },
+    {
+      "id": "email",
+      "name": "Email with Zoho",
+      "group": "Email",
+      "level": 1,
+      "why": "If it fails, I can't write to leads from the CRM.",
+      "covers": [
+        "api:/api/tickets/[id]/enviar-email",
+        "service:accounts.zoho.eu",
+        "service:mail.zoho.eu"
+      ],
+      "tests": [
+        "src/lib/__tests__/tickets.test.ts",
+        "src/lib/__tests__/salud.test.ts"
+      ],
+      "live": [
+        {
+          "id": "zoho",
+          "name": "Zoho accepts the key for sending",
+          "type": "health",
+          "part": "zoho",
+          "every": 60
+        }
+      ],
+      "backup": "Send the email from Zoho Mail and press «Marcar como enviado» on the ticket.",
+      "status": "active"
+    },
+    {
+      "id": "website-build",
+      "name": "Building websites from Git",
+      "group": "Websites",
+      "level": 1,
+      "why": "If it fails, I can't turn a template into a website for a lead.",
+      "covers": [
+        "service:api.github.com"
+      ],
+      "tests": [
+        "health/__tests__/watcher.test.ts"
+      ],
+      "live": [
+        {
+          "id": "kit-build",
+          "name": "A template becomes a website on Vercel",
+          "type": "kit",
+          "every": 1440,
+          "repo": "Andrei-Leads/kit",
+          "workflow": "salud.yml",
+          "at": "14:30"
+        }
+      ],
+      "backup": "Build the website on the PC from the kit folder with «pnpm build», or use another template.",
+      "status": "active"
+    },
+    {
+      "id": "app",
+      "name": "Prospección app",
+      "group": "App",
+      "level": 1,
+      "why": "If it fails, I can't work through my calls.",
+      "covers": [
+        "web:/login",
+        "web:/",
+        "api:/api/menu"
+      ],
+      "tests": [
+        "src/lib/__tests__/salud.test.ts"
+      ],
+      "live": [
+        {
+          "id": "app-login",
+          "name": "The app opens",
+          "type": "page",
+          "path": "/login",
+          "match": "type=\"password\"",
+          "every": 5
+        },
+        {
+          "id": "app-database",
+          "name": "The app reads its database",
+          "type": "health",
+          "part": "bd",
+          "every": 5
+        },
+        {
+          "id": "app-private",
+          "name": "Nobody gets in without logging in",
+          "type": "private",
+          "every": 60,
+          "pages": [
+            "/",
+            "/llamar",
+            "/clientes"
+          ],
+          "apis": [
+            "/api/menu",
+            "/api/telefonos",
+            "/api/clientes/menu",
+            "/api/tickets"
+          ]
+        }
+      ],
+      "backup": "In Vercel, open Deployments and promote the previous one. If Supabase is paused, restore it in its dashboard.",
+      "status": "active"
+    },
+    {
+      "id": "do-not-call",
+      "name": "Nobody I must not call",
+      "group": "App",
+      "level": 1,
+      "why": "Calling someone in Lista Robinson can bring a fine.",
+      "covers": [
+        "web:/llamar",
+        "web:/con-web",
+        "function:robinson",
+        "service:api.listarobinson.es"
+      ],
+      "tests": [
+        "src/lib/__tests__/salud.test.ts"
+      ],
+      "live": [
+        {
+          "id": "call-list",
+          "name": "The call list has nobody from Lista Robinson or «no llamar»",
+          "type": "health",
+          "part": "cola",
+          "every": 60
+        }
+      ],
+      "backup": "Stop calling and check each number by hand at listarobinson.es.",
+      "status": "active"
+    },
+    {
+      "id": "leads",
+      "name": "Lead pages and notes",
+      "group": "App",
+      "level": 3,
+      "why": "Daily work screens.",
+      "covers": [
+        "web:/buscar",
+        "web:/negocio/[leadKey]",
+        "web:/numeros",
+        "web:/webs-mejorables",
+        "api:/api/brief/[leadKey]",
+        "api:/api/captura/[leadKey]",
+        "api:/api/fotos",
+        "api:/api/interaccion",
+        "api:/api/marcar",
+        "api:/api/notas",
+        "api:/api/telefonos",
+        "api:/api/web-mejorable"
+      ],
+      "tests": [
+        "src/lib/__tests__/horario.test.ts",
+        "src/lib/__tests__/orden.test.ts",
+        "src/lib/__tests__/telefono.test.ts",
+        "src/lib/__tests__/toques.test.ts",
+        "src/lib/__tests__/web-mejorable.test.ts",
+        "src/lib/__tests__/investigacion.test.ts"
+      ],
+      "noLive": "They need a login, and the watcher has no user. app-login and app-database cover the parts they share.",
+      "status": "active"
+    },
+    {
+      "id": "tickets",
+      "name": "Tickets",
+      "group": "App",
+      "level": 3,
+      "why": "Daily work screens.",
+      "covers": [
+        "web:/tickets",
+        "web:/tickets/[id]",
+        "web:/tickets/cerrados",
+        "web:/tickets/sin-web",
+        "api:/api/tickets",
+        "api:/api/tickets/[id]",
+        "api:/api/tickets/cerrados",
+        "api:/api/tickets/[id]/aviso-visto",
+        "api:/api/tickets/[id]/email-contacto",
+        "api:/api/tickets/[id]/email-editado",
+        "api:/api/tickets/[id]/email-enviado",
+        "api:/api/tickets/[id]/mover",
+        "api:/api/tickets/[id]/mover-libre",
+        "api:/api/tickets/[id]/sin-web",
+        "api:/api/tickets/[id]/tareas"
+      ],
+      "tests": [
+        "src/lib/__tests__/tickets.test.ts"
+      ],
+      "noLive": "They need a login, and the watcher has no user.",
+      "status": "active"
+    },
+    {
+      "id": "clients",
+      "name": "Clients",
+      "group": "App",
+      "level": 3,
+      "why": "Shows what Stripe sends.",
+      "covers": [
+        "web:/clientes",
+        "web:/clientes/[id]",
+        "web:/clientes/ajustes",
+        "web:/clientes/cobros",
+        "web:/clientes/facturas",
+        "web:/clientes/facturas/emitidas",
+        "web:/clientes/impagos",
+        "web:/clientes/lista",
+        "web:/clientes/sin-asignar",
+        "web:/clientes/webs",
+        "api:/api/clientes/menu"
+      ],
+      "tests": [
+        "src/lib/__tests__/clientes-fusion.test.ts",
+        "src/lib/__tests__/clientes-webhook.test.ts",
+        "src/lib/__tests__/dinero.test.ts"
+      ],
+      "noLive": "They need a login. The payments checks cover the data they show.",
+      "status": "active"
+    },
+    {
+      "id": "watcher",
+      "name": "The watcher itself",
+      "group": "Watcher",
+      "level": 1,
+      "why": "If it stops, silence looks like good news.",
+      "covers": [
+        "api:/api/salud",
+        "cron:check-watcher.yml",
+        "cron:watcher",
+        "service:hooks.slack.com"
+      ],
+      "tests": [
+        "health/__tests__/watcher.test.ts",
+        "health/__tests__/gate.test.ts",
+        "src/lib/__tests__/salud.test.ts"
+      ],
+      "noLive": "It can't watch itself. The GitHub job check-watcher.yml opens its status page once a day.",
+      "backup": "Open the watcher in Cloudflare and look at its logs. Meanwhile, test by hand.",
+      "status": "active"
+    }
+  ]
+}

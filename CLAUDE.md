@@ -5,6 +5,12 @@
 - Lee `docs/contexto.md` al empezar: es el estado actual del proyecto.
 - **Cada sesión añade a `docs/LOG.md`** (con fecha, lo más nuevo arriba) los cambios y decisiones relevantes que haga o que tome Ysst, y **actualiza `docs/contexto.md`** cuando el contexto cambie.
 
+# Vigilancia: la comprobación va antes que el código (Ysst, 27/12/2026)
+
+- **Toda función nueva** (página, API, tarea programada o servicio de fuera) entra primero en `health/features.json`, con su test, y después se escribe. Cómo: `health/README.md`.
+- Antes de cada push: `node health/gate.ts && node --test health/__tests__/*.test.ts`. En GitHub, `health.yml` lo repite y falla si falta algo.
+- Una comprobación nunca escribe a un cliente, crea un lead ni guarda datos personales. Claude prepara los arreglos; Ysst los publica.
+
 # Comandos de Claude para el kanban de tickets (v1, 2/12/2026)
 
 Solo para leads **con** web. Ysst los pega en Claude Code; hablan con la base por el conector de Supabase (`execute_sql`, proyecto `drhqambskwkogfgnntiq`) y solo con las funciones de `supabase/migrations/20261202000000_tickets.sql`. Nunca escriben al negocio ni envían emails.
