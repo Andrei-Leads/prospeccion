@@ -174,7 +174,7 @@ async function locked(env: Env, d: Deps, manual: boolean): Promise<Outcome> {
   // El ensayo solo cambia la dirección de la app: Stripe y `kit` no cuentan en él.
   const own = (c: Check) => c.type !== 'kit' && !(rehearsal && c.type.startsWith('stripe-'))
   const due = checks.filter(own).filter(
-    (c) => manual || reportDue || !s.last[c.id] || s.failing[c.id] || practice?.failing[c.id] || now - s.last[c.id].at >= c.every * MIN - 2 * MIN,
+    (c) => manual || reportDue || s.last[c.id]?.ok == null || s.failing[c.id] || practice?.failing[c.id] || now - s.last[c.id].at >= c.every * MIN - 2 * MIN,
   )
   const results: Record<string, Result> = {}
   await Promise.all(due.map(async (c) => { results[c.id] = await runCheck(c, env, site, d.fetch, now) }))
